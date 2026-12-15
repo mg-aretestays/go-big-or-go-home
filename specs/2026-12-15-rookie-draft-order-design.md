@@ -5,7 +5,7 @@ Date: 2026-12-15
 
 ## Goal
 
-Add a "Rookie draft order" section as the last section of the Overview tab on the dashboard. It shows where every pick in the 2027 rookie draft stands, whether the pick is locked or projected, who owns it, and what each owner holds. The same change corrects the Guidelines tab, which says 8 teams make the playoffs when the league has 6.
+Add a "Rookie draft order" section as the last section of the Overview tab on the dashboard. It shows where every pick in the 2027 rookie draft stands, whether the pick is locked or projected, who owns it, and what each owner holds. The same change also updates the Guidelines tab. It corrects "8 teams make it" to 6, and it adds Amendment #4, which writes the picks 7 to 12 rule into the league rules.
 
 ## Background
 
@@ -86,7 +86,14 @@ A heading, "Rookie draft order (2027 draft)", then three tables and a note. All 
 
 **Hidden state.** When `draft` is `null` (see below) the section is not rendered.
 
-**Guidelines tab correction.** In the "9. Playoffs" card, change "8 teams make it" to "6 teams make it". This matches Sleeper's `playoff_teams` setting and the 12-team league. No other Guidelines text changes.
+**Guidelines tab: two changes.**
+
+1. **Correction.** In the "9. Playoffs" card, change "8 teams make it" to "6 teams make it". This matches Sleeper's `playoff_teams` setting and the 12-team league.
+2. **New Amendment #4, "Rookie Draft Order for Playoff Teams".** Added after Amendment #3, in the same card format, with the note "Added 12/15/2026; effective for the 2027 rookie draft". Amendment #3 already sets the non-playoff order by full-team season-long cumulative points, so #4 points back to it for picks 1 to 6 and adds the missing half:
+   - Picks 7 to 12 go to the playoff teams by final playoff finish. The better the finish, the later the pick: champion 12, runner-up 11, third place 10, fourth place 9, fifth place 8, sixth place 7.
+   - The fifth-place game and the third-place game both count. The loser of each takes the earlier pick of the pair.
+
+   The effective date is the commissioner's call and is easy to change in `docs/index.html`. No other Guidelines text changes.
 
 ## Data contract
 
@@ -138,7 +145,7 @@ Playoff-week scores are not needed. The projection uses regular-season Max PF an
 |---|---|
 | `draft_order.py` (new) | Pure function that takes the bracket, traded picks and team rows, and returns the `draft` object. No network access. |
 | `export_site_data.py` | Fetch `winners_bracket` and `traded_picks`; call `draft_order`; write `draft`. Standings, heat map and FantasyPros loading are untouched. |
-| `docs/index.html` | Section markup at the end of `#view-overview`. In the Guidelines "9. Playoffs" card, "8 teams make it" becomes "6 teams make it" (one occurrence). |
+| `docs/index.html` | Section markup at the end of `#view-overview`. In the Guidelines "9. Playoffs" card, "8 teams make it" becomes "6 teams make it" (one occurrence). A new "Amendment #4" card after Amendment #3. The script tag changes from `app.js?v=3` to `app.js?v=4`, the repo's convention for getting a changed script past browser caches. |
 | `docs/app.js` | `renderDraft()` for the three tables, called at boot and from `setTeam()`. |
 | `tests/test_draft_order.py`, `tests/fixtures/` (new) | Unit tests and small JSON fixtures. Uses the standard library `unittest`, so `requirements.txt` does not change. |
 | `README.md` | One line noting the draft section and its data sources. |
@@ -159,12 +166,11 @@ No playoff game has been played this season, so the logic cannot be checked agai
 - **Holdings.** All 36 picks appear exactly once, and `from` names the slot's team.
 - **Null cases.** Unscored regular-season weeks, an unseeded bracket, a bracket of the wrong shape.
 - **Exporter.** The no-change check still skips the write when only the timestamp differs.
-- **Guidelines.** The Playoffs card reads "6 teams make it" and nothing else on that tab changed.
+- **Guidelines.** The Playoffs card reads "6 teams make it". Amendment #4 appears after Amendment #3 with all six finish-to-pick lines and the placement-game sentence. Amendments #1 to #3 and every other card are unchanged.
 - **Manual check.** Run `python export_site_data.py` against the live API. As of 2026-12-15 the expected result is picks 1 to 6 Locked (lechandrew, bpgardner, Nguard14, lfshore3, jgrunewald, MGardner6) and picks 7 to 12 Projected (mkoncelik03, jklein18, NickGrunewald, BC237, jmgardner36, HK141).
 
 ## Out of scope
 
-- Writing the pick-order rule for picks 7 to 12 into the Guidelines tab as an amendment.
 - The Excel workbook.
 - A top-of-page tile for the highlighted team's picks.
 - Win probabilities or odds.
@@ -177,3 +183,4 @@ No playoff game has been played this season, so the logic cannot be checked agai
 - The tiebreaks above (Max PF tie in the non-playoff order, equal Max PF in a projected game) are unspecified by the league and chosen here to be deterministic.
 - Max PF stands in for playoff strength. It measures roster ceiling over the regular season, not head-to-head results, so the projection can disagree with the seeds. As of 2026-12-15 it projects the 2-seed to win the title over the 1-seed.
 - Because the placement-game loser takes the earlier pick, the fifth-place game rewards losing. The league chose this rule and the design implements it as given.
+- Amendment #3 says "full-team season-long cumulative points". This design reads that as the dashboard's Max PF (the best possible lineup score from the whole roster each week, summed over the season), since the amendment exists to stop tanking by benching players. Amendment #4 points back to #3 and does not restate the measure.

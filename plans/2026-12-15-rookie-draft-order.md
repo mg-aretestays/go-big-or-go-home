@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Add a "Rookie draft order" section (picks, playoff teams, who holds what) as the last section of the dashboard's Overview tab, and correct the Guidelines tab to say 6 teams make the playoffs.
+**Goal:** Add a "Rookie draft order" section (picks, playoff teams, who holds what) as the last section of the dashboard's Overview tab. On the Guidelines tab, correct the playoff count to 6 teams and add Amendment #4, the picks 7 to 12 rule.
 
 **Architecture:** A new pure-Python module, `draft_order.py`, turns the Sleeper winners bracket, traded picks and the dashboard's team rows into a `draft` block. `export_site_data.py` fetches the two Sleeper endpoints and writes the block into `docs/data.json`. `docs/app.js` only draws it. Picks the bracket has not settled are projected by playing the unplayed games with the higher regular-season Max PF.
 
@@ -30,7 +30,7 @@
 | `tests/fixtures/bracket_2026_week15.json` (new) | This season's bracket before any playoff game, as Sleeper returned it on 2026-12-15. |
 | `tests/fixtures/teams_2026_12_15.json` (new) | This season's team rows (rid, place, maxPf, pf) on 2026-12-15. |
 | `export_site_data.py` | Add `draft_block()` and write `draft` into `data.json`. |
-| `docs/index.html` | Section markup, two CSS rules, and the Guidelines fix. |
+| `docs/index.html` | Section markup, two CSS rules, the Guidelines fix, the new Amendment #4 card, and the `app.js` version bump. |
 | `docs/app.js` | `renderDraft()` and its helpers. |
 | `README.md` | One bullet and one command. |
 | `specs/2026-12-15-rookie-draft-order-design.md` | Two small wording amendments found while planning. |
@@ -861,7 +861,7 @@ git add export_site_data.py
 git commit -m "Export the rookie draft order into data.json"
 ```
 
-## Task 6: Page markup, styles, scripts and the Guidelines fix
+## Task 6: Page markup, styles, scripts and the Guidelines changes
 
 **Files:**
 - Modify: `docs/index.html`, `docs/app.js`
@@ -925,7 +925,60 @@ Replace with:
 <li>6 teams make it</li>
 ```
 
-- [ ] **Step 4: Add the holdings sort state**
+- [ ] **Step 4: Add Amendment #4 to the Guidelines tab**
+
+Amendment #3 already sets the non-playoff order, so #4 points back to it and adds the playoff half. The date in the note line is the commissioner's call: change it if a different effective date is wanted.
+
+**Edit** `docs/index.html`, find:
+
+```html
+        <p>The rookie draft pick order for non-playoff teams will be determined by full-team season-long cumulative points.</p>
+      </div>
+```
+
+Replace with:
+
+```html
+        <p>The rookie draft pick order for non-playoff teams will be determined by full-team season-long cumulative points.</p>
+      </div>
+      <div class="card">
+        <h3>Amendment #4 - Rookie Draft Order for Playoff Teams</h3>
+        <p class="note"><em>Added 12/15/2026; effective for the 2027 rookie draft</em></p>
+        <p>The rookie draft pick order is set in two parts:</p>
+        <ul>
+          <li>Picks 1 to 6 go to the non-playoff teams, in the order set by Amendment #3. The team with the fewest points gets pick 1.</li>
+          <li>Picks 7 to 12 go to the playoff teams by final playoff finish. The better the finish, the later the pick:
+            <ul>
+              <li>Champion: pick 12</li>
+              <li>Runner-up: pick 11</li>
+              <li>Third place: pick 10</li>
+              <li>Fourth place: pick 9</li>
+              <li>Fifth place: pick 8</li>
+              <li>Sixth place: pick 7</li>
+            </ul>
+          </li>
+          <li>The fifth-place game and the third-place game both count. The loser of each takes the earlier pick of the pair.</li>
+        </ul>
+      </div>
+```
+
+- [ ] **Step 5: Bump the script version**
+
+This repo versions the script URL so browsers fetch a changed `app.js` right away (commit `a3ade73`). Without the bump, a visitor with the old script cached would get the new page and no draft section.
+
+**Edit** `docs/index.html`, find:
+
+```html
+<script src="app.js?v=3"></script>
+```
+
+Replace with:
+
+```html
+<script src="app.js?v=4"></script>
+```
+
+- [ ] **Step 6: Add the holdings sort state**
 
 **Edit** `docs/app.js`, find:
 
@@ -942,7 +995,7 @@ Replace with:
 };
 ```
 
-- [ ] **Step 5: Redraw the section when the highlighted team changes**
+- [ ] **Step 7: Redraw the section when the highlighted team changes**
 
 **Edit** `docs/app.js`, find:
 
@@ -958,7 +1011,7 @@ Replace with:
 }
 ```
 
-- [ ] **Step 6: Add the drawing code**
+- [ ] **Step 8: Add the drawing code**
 
 **Edit** `docs/app.js`, find:
 
@@ -1054,7 +1107,7 @@ function renderDraft() {
 /* ---------- boot ---------- */
 ```
 
-- [ ] **Step 7: Draw the section when the page loads**
+- [ ] **Step 9: Draw the section when the page loads**
 
 **Edit** `docs/app.js`, find:
 
@@ -1070,17 +1123,17 @@ Replace with:
     route();
 ```
 
-- [ ] **Step 8: Check the JavaScript parses**
+- [ ] **Step 10: Check the JavaScript parses**
 
 Run: `node --check docs/app.js && echo syntax ok`
 
 Expected: `syntax ok`.
 
-- [ ] **Step 9: Commit**
+- [ ] **Step 11: Commit**
 
 ```bash
 git add docs/index.html docs/app.js
-git commit -m "Add rookie draft order section to the Overview tab; fix Guidelines playoff count"
+git commit -m "Add rookie draft order section to the Overview tab; Guidelines: 6 playoff teams, Amendment #4"
 ```
 
 The section stays hidden until `data.json` has a `draft` block, so merging this before the next data refresh is safe. Task 8 checks that.
@@ -1236,9 +1289,20 @@ const assert = require("assert");
   assert.deepEqual(totals, [...totals].sort((a, b) => b - a));
   assert.equal(totals.reduce((a, b) => a + b, 0), 36);
 
-  // Guidelines
+  // Guidelines: playoff count fixed, Amendment #4 added after #3, nothing else added or removed
   const rules = await page.evaluate(() => document.querySelector("#view-guidelines").textContent);
   assert.ok(rules.includes("6 teams make it") && !rules.includes("8 teams make it"));
+  assert.ok(rules.indexOf("Amendment #3") < rules.indexOf("Amendment #4"), "Amendment #4 should follow #3");
+  for (const line of ["Champion: pick 12", "Runner-up: pick 11", "Third place: pick 10",
+                      "Fourth place: pick 9", "Fifth place: pick 8", "Sixth place: pick 7"]) {
+    assert.ok(rules.includes(line), "missing Amendment #4 line: " + line);
+  }
+  assert.ok(rules.includes("The fifth-place game and the third-place game both count."));
+  assert.equal(await count("#view-guidelines .card"), 14, "10 rule cards plus 4 amendments");
+  assert.ok(rules.includes("Amendment #1 - Rookie Draft") && rules.includes("Amendment #2 - Trading 1st Rounders"));
+  const guide = await open({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 });
+  await guide.goto("http://localhost:8765/#guidelines");
+  await guide.locator("#view-guidelines .card", { hasText: "Amendment #4" }).screenshot({ path: "/tmp/guidelines-amendment4.png" });
 
   // phone: the page itself must not scroll sideways
   const phone = await open({ viewport: { width: 390, height: 800 }, deviceScaleFactor: 2 });
@@ -1283,7 +1347,7 @@ Expected: the printed rows, then `ALL CHECKS PASSED`. The pick 1 line starts `1 
 
 - [ ] **Step 5: Look at the screenshots**
 
-Open `/tmp/draft-desktop.png` and `/tmp/draft-phone.png`. Confirm: three tables, the highlighted team's row tinted, projected picks in italics with a `~`, and no clipped text. The sticky tab bar can show up in the middle of an element screenshot. That is a screenshot artifact, not a bug.
+Open `/tmp/draft-desktop.png`, `/tmp/draft-phone.png` and `/tmp/guidelines-amendment4.png`. The last one should show the Amendment #4 card in the same style as Amendment #3, with the six finish lines indented as a sub-list. For the draft screenshots, confirm: three tables, the highlighted team's row tinted, projected picks in italics with a `~`, and no clipped text. The sticky tab bar can show up in the middle of an element screenshot. That is a screenshot artifact, not a bug.
 
 - [ ] **Step 6: Push and update the pull request**
 
