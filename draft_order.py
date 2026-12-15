@@ -164,4 +164,15 @@ def build_draft(teams, bracket, traded_picks, *, season, reg_weeks, scored_weeks
          "possible": sorted(pick_for(place) for place in reach[rid])}
         for rid in sorted(playoff, key=lambda r: rows[r]["place"])]
     through = reg_weeks + max((g["r"] for g in games if _has_winner(g)), default=0)
-    return {"season": season, "rounds": rounds, "through": through, "picks": picks, "teams": playoff_teams}
+
+    traded = {(p["round"], p["roster_id"]): p["owner_id"] for p in traded_picks if p["season"] == season}
+    for p in picks:
+        p["owners"] = [traded.get((rnd, p["rid"]), p["rid"]) for rnd in range(1, rounds + 1)]
+
+    holdings = {t["rid"]: [[] for _ in range(rounds)] for t in teams}
+    for p in picks:  # picks are in pick order, so every list below is too
+        for i, owner in enumerate(p["owners"]):
+            holdings[owner][i].append({"pick": p["pick"], "from": p["rid"], "status": p["status"]})
+
+    return {"season": season, "rounds": rounds, "through": through, "picks": picks, "teams": playoff_teams,
+            "holdings": [{"rid": rid, "rounds": by_round} for rid, by_round in sorted(holdings.items())]}

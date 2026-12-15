@@ -196,5 +196,59 @@ class PlayoffTeams(unittest.TestCase):
             8: ("Fifth place", 8, [8], "locked"), 7: ("Sixth place", 7, [7], "locked")})
 
 
+# Sleeper lists only picks that changed hands. roster_id is the team whose slot it is, owner_id the holder.
+TRADED = [
+    {"season": "2027", "round": 1, "roster_id": 6, "owner_id": 3, "previous_owner_id": 6},
+    {"season": "2027", "round": 3, "roster_id": 6, "owner_id": 4, "previous_owner_id": 6},
+    {"season": "2027", "round": 1, "roster_id": 2, "owner_id": 3, "previous_owner_id": 2},
+    {"season": "2026", "round": 1, "roster_id": 11, "owner_id": 4, "previous_owner_id": 11},  # last year's draft
+]
+
+
+class Ownership(unittest.TestCase):
+    def test_traded_and_untraded_picks(self):
+        draft = build(teams_2025(), load("bracket_2025_final.json"), TRADED)
+        owners = {p["pick"]: p["owners"] for p in draft["picks"]}
+        self.assertEqual(owners[3], [3, 6, 4])     # roster 6's slot: rounds 1 and 3 were traded
+        self.assertEqual(owners[10], [3, 2, 2])    # roster 2's slot: round 1 was traded
+        self.assertEqual(owners[1], [11, 11, 11])  # a 2026 trade does not touch the 2027 draft
+
+    def test_owners_exist_for_projected_picks_too(self):
+        draft = build(teams_2025(), cut_after(load("bracket_2025_final.json"), 0), TRADED)
+        self.assertTrue(all(len(p["owners"]) == 3 for p in draft["picks"]))
+
+
+class Holdings(unittest.TestCase):
+    def setUp(self):
+        self.draft = build(teams_2025(), load("bracket_2025_final.json"), TRADED)
+        self.by_owner = {h["rid"]: h["rounds"] for h in self.draft["holdings"]}
+
+    def test_every_pick_appears_exactly_once(self):
+        listed = [(rnd, item["pick"]) for rounds in self.by_owner.values()
+                  for rnd, items in enumerate(rounds) for item in items]
+        self.assertEqual(len(listed), 36)
+        self.assertEqual(len(set(listed)), 36)
+        self.assertEqual(sorted(self.by_owner), list(range(1, 13)))  # every team, even one with no picks
+
+    def test_an_owner_holds_own_and_traded_in_picks_in_pick_order(self):
+        self.assertEqual(self.by_owner[3][0], [
+            {"pick": 3, "from": 6, "status": "locked"},
+            {"pick": 5, "from": 3, "status": "locked"},
+            {"pick": 10, "from": 2, "status": "locked"}])
+        self.assertEqual(self.by_owner[4][2], [
+            {"pick": 3, "from": 6, "status": "locked"},
+            {"pick": 4, "from": 4, "status": "locked"}])
+
+    def test_a_traded_away_pick_leaves_the_original_team(self):
+        self.assertEqual([i["pick"] for i in self.by_owner[6][0]], [])
+        self.assertEqual([i["pick"] for i in self.by_owner[6][1]], [3])
+        self.assertEqual([i["pick"] for i in self.by_owner[6][2]], [])
+
+    def test_projected_picks_are_marked_projected(self):
+        draft = build(teams_2025(), cut_after(load("bracket_2025_final.json"), 0), TRADED)
+        round_1 = {h["rid"]: h["rounds"][0] for h in draft["holdings"]}[3]
+        self.assertEqual(round_1[-1], {"pick": 12, "from": 2, "status": "projected"})
+
+
 if __name__ == "__main__":
     unittest.main()
