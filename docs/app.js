@@ -522,10 +522,6 @@ function renderDraft() {
   renderDraftPicks(D);
   renderDraftTeams(D);
   renderDraftHoldings(D);
-  const through = D.through > DATA.league.regWeeks ? `Playoff results through week ${D.through}.` : "No playoff games have been played yet.";
-  $("#draft-note").textContent = `${through} Picks 1 to 6 go to the six teams that missed the playoffs, lowest regular-season Max PF first. `
-    + "Picks 7 to 12 follow the final playoff finish: the champion takes 12, the runner-up 11, third place 10, fourth 9, fifth 8 and sixth 7. "
-    + "Locked picks are final. Projected picks (marked ~) assume every game not yet played goes to the team with the higher regular-season Max PF.";
 }
 
 /* ---------- boot ---------- */
