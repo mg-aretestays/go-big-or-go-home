@@ -1,6 +1,6 @@
 # Rookie draft order section (Overview tab)
 
-Status: draft for review, implementation plan not yet written.
+Status: design approved 2026-12-15. Implementation plan: `plans/2026-12-15-rookie-draft-order.md`.
 Date: 2026-12-15
 
 ## Goal
