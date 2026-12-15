@@ -61,7 +61,9 @@ const hideTip = () => { tip.style.display = "none"; };
 /* ---------- routing ---------- */
 function route() {
   const view = (location.hash || "#overview").slice(1);
-  const valid = ["overview", "heatmap", "weekly", "players", "guidelines"].includes(view) ? view : "overview";
+  const views = ["overview", "heatmap", "weekly", "draft", "players", "guidelines"];
+  // The Draft Picks tab exists only while data.json carries a draft block.
+  const valid = views.includes(view) && (view !== "draft" || (DATA && DATA.draft)) ? view : "overview";
   document.querySelectorAll("section.view").forEach(s => s.classList.toggle("active", s.id === "view-" + valid));
   document.querySelectorAll("nav.tabs a").forEach(a => {
     if (a.dataset.view === valid) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
@@ -516,7 +518,7 @@ function renderDraftHoldings(D) {
 
 function renderDraft() {
   const D = DATA.draft;
-  $("#draft").hidden = !D;
+  $("#tab-draft").hidden = !D;
   if (!D) return;
   $("#draft-title").textContent = `Rookie draft order (${D.season} draft)`;
   renderDraftPicks(D);

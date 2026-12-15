@@ -187,7 +187,6 @@ input[type="search"] { min-width: 180px; flex: 1 1 180px; max-width: 280px; }
 .rules ul ul { margin-top: 4px; }
 .pk.proj { font-style: italic; color: var(--ink-2); }
 td.mine { background: var(--accent-wash); font-weight: 700; }
-#draft h2:first-child { margin-top: 28px; }  /* the draft section is not the first block on its tab, so it keeps the normal heading gap */
 #draft-holdings td.l { white-space: normal; min-width: 150px; }
 footer { color: var(--muted); font-size: 13px; padding: 24px 0 40px; border-top: 1px solid var(--border); }
 footer a { color: var(--ink-2); }
@@ -209,6 +208,7 @@ footer a { color: var(--ink-2); }
     <a href="#overview" data-view="overview">Overview</a>
     <a href="#heatmap" data-view="heatmap">Heat map</a>
     <a href="#weekly" data-view="weekly">Weekly results</a>
+    <a href="#draft" data-view="draft" id="tab-draft" hidden>Draft Picks</a>
     <a href="#players" data-view="players">Players</a>
     <a href="#guidelines" data-view="guidelines">League Guidelines</a>
   </div>
@@ -226,15 +226,6 @@ footer a { color: var(--ink-2); }
       <p class="note"><button type="button" id="trend-table-toggle">Show as table</button></p>
       <div class="scroll" id="trend-table" hidden></div>
     </div>
-
-    <div id="draft" hidden>
-      <h2 id="draft-title">Rookie draft order</h2>
-      <div class="card scroll"><table id="draft-picks"></table></div>
-      <h2>Playoff teams</h2>
-      <div class="card scroll"><table id="draft-teams"></table></div>
-      <h2>Who holds what</h2>
-      <div class="card scroll"><table id="draft-holdings"></table></div>
-    </div>
   </section>
 
   <section class="view" id="view-heatmap">
@@ -249,6 +240,15 @@ footer a { color: var(--ink-2); }
     <div class="chips" id="week-chips" role="group" aria-label="Week"></div>
     <div class="tiles" id="week-tiles" style="margin-bottom:16px"></div>
     <div class="matchups" id="matchups"></div>
+  </section>
+
+  <section class="view" id="view-draft">
+    <h2 id="draft-title">Rookie draft order</h2>
+    <div class="card scroll"><table id="draft-picks"></table></div>
+    <h2>Playoff teams</h2>
+    <div class="card scroll"><table id="draft-teams"></table></div>
+    <h2>Who holds what</h2>
+    <div class="card scroll"><table id="draft-holdings"></table></div>
   </section>
 
   <section class="view" id="view-players">
@@ -437,6 +437,6 @@ footer a { color: var(--ink-2); }
   Updated automatically every Tuesday. <span id="updated"></span>
 </footer>
 <div class="tooltip" id="tip" role="status"></div>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

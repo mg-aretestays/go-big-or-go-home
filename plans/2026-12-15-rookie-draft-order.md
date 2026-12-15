@@ -10,6 +10,8 @@
 
 **Spec:** `specs/2026-12-15-rookie-draft-order-design.md`. Read it first. Rules and wording there are the source of truth.
 
+**Note, after launch:** this plan was executed as written, which put the section at the end of the Overview tab. It was later moved to its own "Draft Picks" tab, and the note under the tables was removed. The spec describes the current layout. The Overview steps below are kept as the record of what was built first.
+
 ---
 
 ## Conventions
