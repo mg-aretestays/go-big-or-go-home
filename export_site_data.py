@@ -8,10 +8,23 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-from build_gbgh_2026 import (FP_POSITIONS, FP_SCORING, FP_SCORING_LABEL, SEASON, load_fantasypros,
-                             league_owners, load_season, player_totals)
+from build_gbgh_2026 import (FP_POSITIONS, FP_SCORING, FP_SCORING_LABEL, LEAGUE_ID, SEASON, api,
+                             load_fantasypros, league_owners, load_season, player_totals)
+from draft_order import BracketShapeError, build_draft
 
 OUT = Path(__file__).with_name("docs") / "data.json"
+
+
+def draft_block(team_rows, reg_weeks, scored_weeks, rounds):
+    """The `draft` section of data.json, or None while the order cannot be shown yet."""
+    try:
+        return build_draft(team_rows, api(f"league/{LEAGUE_ID}/winners_bracket"),
+                           api(f"league/{LEAGUE_ID}/traded_picks"),
+                           season=str(int(SEASON) + 1), reg_weeks=reg_weeks, scored_weeks=scored_weeks,
+                           rounds=rounds)
+    except BracketShapeError as e:  # a bracket problem must not block the standings refresh
+        print(f"Draft order skipped: {e}")
+        return None
 
 
 def main():
@@ -56,6 +69,7 @@ def main():
                    "regWeeks": reg_weeks, "updated": datetime.now(timezone.utc).isoformat(timespec="minutes")},
         "teams": team_rows,
         "players": players,
+        "draft": draft_block(team_rows, reg_weeks, len(weeks), league["settings"]["draft_rounds"]),
     }
     # Leave the file alone when only the timestamp would change, so backup runs commit nothing.
     if OUT.exists():
