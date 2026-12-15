@@ -1,0 +1,117 @@
+"""Rookie draft order for the dashboard.
+
+Pure logic with no network access. export_site_data.py hands in the Sleeper winners
+bracket and traded picks, and writes the result to docs/data.json as `draft`.
+Design: specs/2026-12-15-rookie-draft-order-design.md
+"""
+
+PLAYOFF_TEAMS = 6
+GAME_COUNT = 7
+PLACEMENT_GAMES = [1, 3, 5]  # bracket `p` values: championship, third-place and fifth-place games
+
+
+class BracketShapeError(ValueError):
+    """The winners bracket is not the 6-team bracket with placement games this module expects."""
+
+
+def _has_winner(game):
+    return game.get("w") is not None and game.get("l") is not None
+
+
+def _sides(game, results):
+    """The two roster ids in a game, following winner/loser references to earlier games."""
+    sides = []
+    for key in ("t1", "t2"):
+        ref = game.get(key + "_from")
+        if ref:
+            (kind, m), = ref.items()
+            sides.append(results[m][0 if kind == "w" else 1])
+        else:
+            sides.append(game.get(key))
+    return sides
+
+
+def _play(games, choose):
+    """Play the bracket in order. Recorded results stand; choose(a, b) picks every other winner.
+
+    Returns {game number: (winner, loser)}.
+    """
+    results = {}
+    for game in games:
+        if _has_winner(game):
+            results[game["m"]] = (game["w"], game["l"])
+        else:
+            a, b = _sides(game, results)
+            winner = choose(a, b)
+            results[game["m"]] = (winner, b if winner == a else a)
+    return results
+
+
+def _finishes(games, results):
+    """{roster id: final finish, 1 to 6} from the placement games."""
+    out = {}
+    for game in games:
+        if game.get("p"):
+            winner, loser = results[game["m"]]
+            out[winner], out[loser] = game["p"], game["p"] + 1
+    return out
+
+
+def _by_max_pf(rows):
+    """A choose() that sends the higher Max PF through. Equal Max PF goes to the better seed."""
+    def key(rid):
+        return (rows[rid]["maxPf"], -rows[rid]["place"])
+
+    def choose(a, b):
+        return a if key(a) >= key(b) else b
+    return choose
+
+
+def _check_shape(games, rows):
+    """Raise BracketShapeError unless the bracket is the expected 6-team shape. Returns the playoff roster ids."""
+    if len(games) != GAME_COUNT or sorted(g["p"] for g in games if g.get("p")) != PLACEMENT_GAMES:
+        raise BracketShapeError("expected 7 games including placement games p=1, p=3 and p=5")
+    played_before = []
+    for game in games:
+        for key in ("t1", "t2"):
+            ref = game.get(key + "_from")
+            if ref and next(iter(ref.values())) not in played_before:
+                raise BracketShapeError(f"game {game['m']} depends on a game that is not played before it")
+        played_before.append(game["m"])
+    playoff = {t for g in games for t in (g.get("t1"), g.get("t2")) if t is not None}
+    if len(playoff) != PLAYOFF_TEAMS:
+        raise BracketShapeError(f"expected {PLAYOFF_TEAMS} playoff teams, found {len(playoff)}")
+    if not playoff <= set(rows):
+        raise BracketShapeError("a bracket team is missing from the standings")
+    return playoff
+
+
+def build_draft(teams, bracket, traded_picks, *, season, reg_weeks, scored_weeks, rounds):
+    """Return the `draft` block for data.json, or None when the order cannot be shown yet.
+
+    teams: dashboard team rows (rid, place, maxPf, pf). bracket: Sleeper's winners_bracket.
+    traded_picks: Sleeper's traded_picks. Raises BracketShapeError for an unexpected bracket.
+    """
+    if scored_weeks < reg_weeks or not bracket:
+        return None
+    if any(g["r"] == 1 and (g.get("t1") is None or g.get("t2") is None) for g in bracket):
+        return None
+    rows = {t["rid"]: t for t in teams}
+    games = sorted(bracket, key=lambda g: (g["r"], g["m"]))
+    playoff = _check_shape(games, rows)
+
+    out_of_playoffs = sorted((t for t in teams if t["rid"] not in playoff), key=lambda t: (t["maxPf"], t["pf"]))
+    n = len(out_of_playoffs)
+    picks = [{"pick": i, "status": "locked", "rid": t["rid"], "maxPf": t["maxPf"]}
+             for i, t in enumerate(out_of_playoffs, 1)]
+
+    finish = _finishes(games, _play(games, _by_max_pf(rows)))
+    played = {g["p"] for g in games if g.get("p") and _has_winner(g)}
+    for rid, place in finish.items():
+        locked = (place if place % 2 else place - 1) in played  # the placement game that fixes this finish
+        pick = {"pick": n + PLAYOFF_TEAMS + 1 - place, "status": "locked" if locked else "projected", "rid": rid}
+        if not locked:
+            pick["maxPf"] = rows[rid]["maxPf"]
+        picks.append(pick)
+    picks.sort(key=lambda p: p["pick"])
+    return {"picks": picks}

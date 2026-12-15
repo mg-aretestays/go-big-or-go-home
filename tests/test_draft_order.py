@@ -1,0 +1,158 @@
+"""Tests for draft_order.py. Run from the repo root: python -m unittest discover -v"""
+import json
+import unittest
+from pathlib import Path
+
+from draft_order import BracketShapeError, build_draft
+
+FIXTURES = Path(__file__).with_name("fixtures")
+
+
+def load(name):
+    return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
+
+
+def cut_after(bracket, rounds):
+    """The bracket as Sleeper shows it when only the first `rounds` rounds have been played."""
+    out = []
+    for game in bracket:
+        game = dict(game)
+        if game["r"] > rounds:
+            game["w"] = game["l"] = None
+            for side in ("t1", "t2"):
+                if game.get(side + "_from"):
+                    game[side] = None
+        out.append(game)
+    return out
+
+
+# Last season's league: rosters 9 and 2 had byes. The Max PF values are made up for these tests,
+# with roster 7 set above roster 1 so that a projection and the real round 1 result disagree.
+MAX_PF_2025 = {1: 2000.0, 2: 2300.0, 3: 1500.0, 4: 1400.0, 5: 2100.0, 6: 1300.0,
+               7: 2050.0, 8: 1900.0, 9: 2200.0, 10: 1200.0, 11: 1100.0, 12: 1600.0}
+PLACE_2025 = {9: 1, 2: 2, 1: 3, 8: 4, 5: 5, 7: 6, 3: 7, 4: 8, 6: 9, 10: 10, 11: 11, 12: 12}
+
+
+def teams_2025(max_pf=None, pf=None):
+    max_pf = {**MAX_PF_2025, **(max_pf or {})}
+    pf = {**{rid: 1000.0 + rid for rid in PLACE_2025}, **(pf or {})}
+    return [{"rid": rid, "place": PLACE_2025[rid], "maxPf": max_pf[rid], "pf": pf[rid]}
+            for rid in sorted(PLACE_2025)]
+
+
+def build(teams, bracket, traded=(), **overrides):
+    args = {"season": "2027", "reg_weeks": 14, "scored_weeks": 14, "rounds": 3}
+    args.update(overrides)
+    return build_draft(teams, bracket, list(traded), **args)
+
+
+def picks_of(draft):
+    """{pick: (roster id, status)}"""
+    return {p["pick"]: (p["rid"], p["status"]) for p in draft["picks"]}
+
+
+def playoff_picks(draft):
+    return {k: v for k, v in picks_of(draft).items() if k >= 7}
+
+
+class PlayoffPicks(unittest.TestCase):
+    def test_finished_bracket_locks_every_playoff_pick(self):
+        draft = build(teams_2025(), load("bracket_2025_final.json"))
+        self.assertEqual(playoff_picks(draft), {
+            7: (7, "locked"), 8: (8, "locked"), 9: (1, "locked"),
+            10: (2, "locked"), 11: (9, "locked"), 12: (5, "locked")})
+
+    def test_before_week_15_every_playoff_pick_is_projected_from_max_pf(self):
+        draft = build(teams_2025(), cut_after(load("bracket_2025_final.json"), 0))
+        self.assertEqual(playoff_picks(draft), {
+            7: (8, "projected"), 8: (1, "projected"), 9: (7, "projected"),
+            10: (5, "projected"), 11: (9, "projected"), 12: (2, "projected")})
+
+    def test_after_round_1_the_two_losers_hold_picks_7_and_8(self):
+        draft = build(teams_2025(), cut_after(load("bracket_2025_final.json"), 1))
+        self.assertEqual(playoff_picks(draft), {
+            7: (8, "projected"), 8: (7, "projected"), 9: (1, "projected"),
+            10: (5, "projected"), 11: (9, "projected"), 12: (2, "projected")})
+
+    def test_after_week_16_picks_7_and_8_lock_and_the_rest_follow_the_bracket(self):
+        draft = build(teams_2025(), cut_after(load("bracket_2025_final.json"), 2))
+        self.assertEqual(playoff_picks(draft), {
+            7: (7, "locked"), 8: (8, "locked"), 9: (1, "projected"),
+            10: (2, "projected"), 11: (5, "projected"), 12: (9, "projected")})
+
+    def test_projected_picks_carry_max_pf_and_locked_playoff_picks_do_not(self):
+        draft = build(teams_2025(), cut_after(load("bracket_2025_final.json"), 2))
+        by_pick = {p["pick"]: p for p in draft["picks"]}
+        self.assertNotIn("maxPf", by_pick[7])
+        self.assertEqual(by_pick[9]["maxPf"], MAX_PF_2025[1])
+
+    def test_game_with_no_recorded_winner_counts_as_not_played(self):
+        bracket = load("bracket_2025_final.json")
+        for game in bracket:
+            if game["m"] == 5:  # the fifth-place game ended without a named winner
+                game["w"] = game["l"] = None
+        draft = build(teams_2025(), bracket)
+        self.assertEqual(playoff_picks(draft), {
+            7: (8, "projected"), 8: (7, "projected"), 9: (1, "locked"),
+            10: (2, "locked"), 11: (9, "locked"), 12: (5, "locked")})
+
+    def test_this_seasons_bracket_follows_the_bracket_not_a_plain_sort(self):
+        # A plain sort by Max PF would put roster 6 at pick 8 and roster 4 at pick 9,
+        # but rosters 6 and 10 meet in round 1, so only one of them can be a round 1 loser.
+        draft = build(load("teams_2026_12_15.json"), load("bracket_2026_week15.json"))
+        self.assertEqual({k: v[0] for k, v in playoff_picks(draft).items()},
+                         {7: 10, 8: 4, 9: 6, 10: 5, 11: 9, 12: 2})
+        self.assertEqual({v[1] for v in playoff_picks(draft).values()}, {"projected"})
+
+
+class NonPlayoffPicks(unittest.TestCase):
+    def test_lowest_max_pf_picks_first_and_all_six_are_locked(self):
+        draft = build(teams_2025(), load("bracket_2025_final.json"))
+        self.assertEqual({k: v for k, v in picks_of(draft).items() if k <= 6}, {
+            1: (11, "locked"), 2: (10, "locked"), 3: (6, "locked"),
+            4: (4, "locked"), 5: (3, "locked"), 6: (12, "locked")})
+        self.assertEqual(draft["picks"][0]["maxPf"], MAX_PF_2025[11])
+
+    def test_equal_max_pf_goes_to_the_team_with_fewer_points_for(self):
+        teams = teams_2025(max_pf={4: 1500.0}, pf={3: 900.0, 4: 1100.0})
+        draft = build(teams, load("bracket_2025_final.json"))
+        self.assertEqual([picks_of(draft)[4][0], picks_of(draft)[5][0]], [3, 4])
+
+    def test_this_seasons_non_playoff_order(self):
+        draft = build(load("teams_2026_12_15.json"), load("bracket_2026_week15.json"))
+        self.assertEqual([picks_of(draft)[k][0] for k in range(1, 7)], [11, 7, 3, 12, 8, 1])
+
+
+class NotReady(unittest.TestCase):
+    def test_regular_season_not_finished(self):
+        self.assertIsNone(build(load("teams_2026_12_15.json"), load("bracket_2026_week15.json"), scored_weeks=13))
+
+    def test_empty_bracket(self):
+        self.assertIsNone(build(teams_2025(), []))
+
+    def test_round_1_not_seeded_yet(self):
+        bracket = load("bracket_2026_week15.json")
+        bracket[0]["t2"] = None
+        self.assertIsNone(build(load("teams_2026_12_15.json"), bracket))
+
+
+class WrongShape(unittest.TestCase):
+    def test_missing_placement_game(self):
+        bracket = [g for g in load("bracket_2025_final.json") if g["m"] != 7]
+        with self.assertRaises(BracketShapeError):
+            build(teams_2025(), bracket)
+
+    def test_seven_playoff_teams(self):
+        bracket = load("bracket_2025_final.json")
+        bracket[0]["t1"] = 3
+        with self.assertRaises(BracketShapeError):
+            build(teams_2025(), bracket)
+
+    def test_bracket_team_missing_from_standings(self):
+        teams = [t for t in teams_2025() if t["rid"] != 9]
+        with self.assertRaises(BracketShapeError):
+            build(teams, load("bracket_2025_final.json"))
+
+
+if __name__ == "__main__":
+    unittest.main()
