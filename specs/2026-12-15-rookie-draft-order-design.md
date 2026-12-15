@@ -82,7 +82,7 @@ A heading, "Rookie draft order (2027 draft)", then three tables and a note. All 
 - A row is tinted (`me`) when the owner is the highlighted team.
 - It covers the 2027 draft only.
 
-**Note under the tables.** The rules above in plain words, "playoff results through week N", and a line that `~` and Projected mean games not yet played go to the team with the higher regular-season Max PF.
+**No note under the tables.** The section ends with the holdings table. An explanatory note was built first and removed after launch at the commissioner's request. The rules are written on the Guidelines tab (Amendments #3 and #4).
 
 **Hidden state.** When `draft` is `null` (see below) the section is not rendered.
 
