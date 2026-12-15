@@ -1,11 +1,13 @@
-# Rookie draft order section (Overview tab)
+# Rookie draft order (Draft Picks tab)
 
 Status: design approved 2026-12-15. Implementation plan: `plans/2026-12-15-rookie-draft-order.md`.
 Date: 2026-12-15
 
+Revision, after launch: the section first shipped as the last section of the Overview tab. It now has its own "Draft Picks" tab, between "Weekly results" and "Players". The rules, data and tables are unchanged. The implementation plan still describes the original Overview placement.
+
 ## Goal
 
-Add a "Rookie draft order" section as the last section of the Overview tab on the dashboard. It shows where every pick in the 2027 rookie draft stands, whether the pick is locked or projected, who owns it, and what each owner holds. The same change also updates the Guidelines tab. It corrects "8 teams make it" to 6, and it adds Amendment #4, which writes the picks 7 to 12 rule into the league rules.
+Add a "Draft Picks" tab to the dashboard, between "Weekly results" and "Players", with a "Rookie draft order" section. It shows where every pick in the 2027 rookie draft stands, whether the pick is locked or projected, who owns it, and what each owner holds. The same change also updates the Guidelines tab. It corrects "8 teams make it" to 6, and it adds Amendment #4, which writes the picks 7 to 12 rule into the league rules.
 
 ## Background
 
@@ -60,7 +62,7 @@ A projected pick always names a team. As results come in, fewer teams can land o
 
 ## What the page shows
 
-A heading, "Rookie draft order (2027 draft)", then three tables and a note. All tables use the existing `card scroll` and `table` styles. The section goes after the "Points by week" card in `#view-overview`.
+A heading, "Rookie draft order (2027 draft)", then three tables. All tables use the existing `card scroll` and `table` styles. They sit in `#view-draft`, a new section between `#view-weekly` and `#view-players`, reached from a "Draft Picks" tab link in the same position. The heading is the first element on its tab, like the first heading on the Heat map and Guidelines tabs.
 
 **Picks table (12 rows).** Columns: Pick, Team, Status, Max PF, R1 owner, R2 owner, R3 owner.
 - Status reads Locked or Projected.
@@ -84,7 +86,7 @@ A heading, "Rookie draft order (2027 draft)", then three tables and a note. All 
 
 **No note under the tables.** The section ends with the holdings table. An explanatory note was built first and removed after launch at the commissioner's request. The rules are written on the Guidelines tab (Amendments #3 and #4).
 
-**Hidden state.** When `draft` is `null` (see below) the section is not rendered.
+**Hidden state.** When `draft` is `null` or missing (see below) the "Draft Picks" tab link is hidden, and a visit to `#draft` shows the Overview tab instead.
 
 **Guidelines tab: two changes.**
 
@@ -145,8 +147,8 @@ Playoff-week scores are not needed. The projection uses regular-season Max PF an
 |---|---|
 | `draft_order.py` (new) | Pure function that takes the bracket, traded picks and team rows, and returns the `draft` object. No network access. |
 | `export_site_data.py` | Fetch `winners_bracket` and `traded_picks`; call `draft_order`; write `draft`. Standings, heat map and FantasyPros loading are untouched. |
-| `docs/index.html` | Section markup at the end of `#view-overview`. In the Guidelines "9. Playoffs" card, "8 teams make it" becomes "6 teams make it" (one occurrence). A new "Amendment #4" card after Amendment #3. The script tag changes from `app.js?v=3` to `app.js?v=4`, the repo's convention for getting a changed script past browser caches. |
-| `docs/app.js` | `renderDraft()` for the three tables, called at boot and from `setTeam()`. |
+| `docs/index.html` | A "Draft Picks" tab link (`#tab-draft`, hidden until there is a `draft` block) and a `#view-draft` section between the Weekly and Players sections. In the Guidelines "9. Playoffs" card, "8 teams make it" becomes "6 teams make it" (one occurrence). A new "Amendment #4" card after Amendment #3. The script tag moves with every `app.js` change (`?v=3` before this work, `?v=6` now), the repo's convention for getting a changed script past browser caches. |
+| `docs/app.js` | `renderDraft()` for the three tables and the tab link, called at boot and from `setTeam()`. `route()` knows the `draft` view and falls back to Overview when there is no `draft` block. |
 | `tests/test_draft_order.py`, `tests/fixtures/` (new) | Unit tests and small JSON fixtures. Uses the standard library `unittest`, so `requirements.txt` does not change. |
 | `README.md` | One line noting the draft section and its data sources. |
 

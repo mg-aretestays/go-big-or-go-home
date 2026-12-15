@@ -101,7 +101,7 @@ nav.tabs a {
 }
 nav.tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--series-1); }
 
-main { padding: 20px 0 48px; }
+main.wrap { padding-top: 20px; padding-bottom: 48px; }  /* main.wrap, so this beats .wrap's "padding: 0 16px" */
 section.view { display: none; }
 section.view.active { display: block; }
 h2 { font-size: 17px; margin: 28px 0 10px; }
@@ -208,6 +208,7 @@ footer a { color: var(--ink-2); }
     <a href="#overview" data-view="overview">Overview</a>
     <a href="#heatmap" data-view="heatmap">Heat map</a>
     <a href="#weekly" data-view="weekly">Weekly results</a>
+    <a href="#draft" data-view="draft" id="tab-draft" hidden>Draft Picks</a>
     <a href="#players" data-view="players">Players</a>
     <a href="#guidelines" data-view="guidelines">League Guidelines</a>
   </div>
@@ -225,15 +226,6 @@ footer a { color: var(--ink-2); }
       <p class="note"><button type="button" id="trend-table-toggle">Show as table</button></p>
       <div class="scroll" id="trend-table" hidden></div>
     </div>
-
-    <div id="draft" hidden>
-      <h2 id="draft-title">Rookie draft order</h2>
-      <div class="card scroll"><table id="draft-picks"></table></div>
-      <h2>Playoff teams</h2>
-      <div class="card scroll"><table id="draft-teams"></table></div>
-      <h2>Who holds what</h2>
-      <div class="card scroll"><table id="draft-holdings"></table></div>
-    </div>
   </section>
 
   <section class="view" id="view-heatmap">
@@ -248,6 +240,15 @@ footer a { color: var(--ink-2); }
     <div class="chips" id="week-chips" role="group" aria-label="Week"></div>
     <div class="tiles" id="week-tiles" style="margin-bottom:16px"></div>
     <div class="matchups" id="matchups"></div>
+  </section>
+
+  <section class="view" id="view-draft">
+    <h2 id="draft-title">Rookie draft order</h2>
+    <div class="card scroll"><table id="draft-picks"></table></div>
+    <h2>Playoff teams</h2>
+    <div class="card scroll"><table id="draft-teams"></table></div>
+    <h2>Who holds what</h2>
+    <div class="card scroll"><table id="draft-holdings"></table></div>
   </section>
 
   <section class="view" id="view-players">
@@ -436,6 +437,6 @@ footer a { color: var(--ink-2); }
   Updated automatically every Tuesday. <span id="updated"></span>
 </footer>
 <div class="tooltip" id="tip" role="status"></div>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
