@@ -27,6 +27,7 @@ const state = {
   standingsSort: { key: "place", dir: 1 },
   pos: "QB", mode: "season", pWeek: "all", owner: "all", q: "", limit: 100,
   playerSort: { key: "fpts", dir: -1 },
+  holdSort: { key: "owner", dir: 1 },
 };
 
 /* ---------- theme ---------- */
@@ -75,7 +76,7 @@ function setTeam(rid) {
   state.team = rid;
   store.set("team", rid);
   $("#team-pick").value = rid;
-  renderStandings(); renderTrend(); renderHeat(); renderWeekly(); renderPlayers();
+  renderStandings(); renderTrend(); renderHeat(); renderWeekly(); renderPlayers(); renderDraft();
 }
 
 /* ---------- overview ---------- */
@@ -445,6 +446,88 @@ $("#week-pick").addEventListener("change", e => { state.pWeek = e.target.value; 
 $("#owner-pick").addEventListener("change", e => { state.owner = e.target.value; state.limit = 100; renderPlayers(); });
 $("#player-search").addEventListener("input", e => { state.q = e.target.value; state.limit = 100; renderPlayers(); });
 
+/* ---------- rookie draft order ---------- */
+const slotLabel = (round, slot) => `${round}.${String(slot).padStart(2, "0")}`;
+const bare = handle => handle.replace(/^@/, "");
+const statusText = status => (status === "locked" ? "Locked" : "Projected");
+const pickRange = picks => (picks.length === 1 ? String(picks[0])
+  : picks.every((p, i) => i === 0 || p === picks[i - 1] + 1) ? `${picks[0]} to ${picks.at(-1)}` : picks.join(", "));
+
+function ownerCell(ownerRid, slotRid) {
+  return el("td", { class: "l" + (ownerRid === state.team ? " mine" : "") },
+    el("div", { class: "team-cell" }, el("div", { class: "h" }, BY_RID[ownerRid].handle),
+      ownerRid !== slotRid ? el("div", { class: "n" }, "traded") : null));
+}
+
+function renderDraftPicks(D) {
+  const rounds = Array.from({ length: D.rounds }, (_, i) => i);
+  const th = (label, left) => el("th", { class: left ? "l" : null, scope: "col" }, label);
+  const head = el("tr", {}, th("Pick"), th("Team", true), th("Status", true), th("Max PF"),
+    rounds.map(i => th(`R${i + 1} owner`, true)));
+  const rows = D.picks.map(p => el("tr", { class: p.rid === state.team ? "me" : null },
+    el("td", {}, String(p.pick)),
+    el("td", { class: "l" }, teamCell(BY_RID[p.rid])),
+    el("td", { class: "l" }, statusText(p.status)),
+    el("td", {}, fmt(p.maxPf)),
+    rounds.map(i => ownerCell(p.owners[i], p.rid))));
+  $("#draft-picks").replaceChildren(el("thead", {}, head), el("tbody", {}, rows));
+}
+
+function renderDraftTeams(D) {
+  const th = (label, left) => el("th", { class: left ? "l" : null, scope: "col" }, label);
+  const head = el("tr", {}, th("Seed"), th("Team", true), th("Max PF"), th("Status", true), th("Pick", true), th("Possible picks", true));
+  const rows = D.teams.map(t => el("tr", { class: t.rid === state.team ? "me" : null },
+    el("td", {}, String(t.seed)),
+    el("td", { class: "l" }, teamCell(BY_RID[t.rid])),
+    el("td", {}, fmt(t.maxPf)),
+    el("td", { class: "l" }, t.label),
+    el("td", { class: "l" }, `${t.pick} · ${statusText(t.pickStatus)}`),
+    el("td", { class: "l" }, pickRange(t.possible))));
+  $("#draft-teams").replaceChildren(el("thead", {}, head), el("tbody", {}, rows));
+}
+
+function pickList(items, round, ownerRid) {
+  if (!items.length) return "–";
+  return items.flatMap((it, i) => [
+    i ? ", " : null,
+    el("span", { class: "pk" + (it.status === "projected" ? " proj" : "") },
+      (it.status === "projected" ? "~" : "") + slotLabel(round, it.pick)
+        + (it.from !== ownerRid ? ` (${bare(BY_RID[it.from].handle)})` : "")),
+  ]);
+}
+
+function renderDraftHoldings(D) {
+  const s = state.holdSort;
+  const rows = D.holdings.map(h => ({ team: BY_RID[h.rid], rounds: h.rounds, total: h.rounds.reduce((n, items) => n + items.length, 0) }));
+  const cols = [
+    { key: "owner", label: "Owner", l: true, get: r => r.team.handle.toLowerCase(), render: r => teamCell(r.team) },
+    ...Array.from({ length: D.rounds }, (_, i) => ({
+      key: "r" + i, label: "R" + (i + 1), l: true, sortable: false, get: () => 0,
+      render: r => pickList(r.rounds[i], i + 1, r.team.rid),
+    })),
+    { key: "total", label: "Total", get: r => r.total },
+  ];
+  sortableTable($("#draft-holdings"), cols, rows, s, key => {
+    s.dir = s.key === key ? -s.dir : (key === "owner" ? 1 : -1);
+    s.key = key;
+    renderDraftHoldings(D);
+  }, r => ({ class: r.team.rid === state.team ? "me" : null }));
+}
+
+function renderDraft() {
+  const D = DATA.draft;
+  $("#draft").hidden = !D;
+  if (!D) return;
+  $("#draft-title").textContent = `Rookie draft order (${D.season} draft)`;
+  renderDraftPicks(D);
+  renderDraftTeams(D);
+  renderDraftHoldings(D);
+  const through = D.through > DATA.league.regWeeks ? `Playoff results through week ${D.through}.` : "No playoff games have been played yet.";
+  $("#draft-note").textContent = `${through} Picks 1 to 6 go to the six teams that missed the playoffs, lowest regular-season Max PF first. `
+    + "Picks 7 to 12 follow the final playoff finish: the champion takes 12, the runner-up 11, third place 10, fourth 9, fifth 8 and sixth 7. "
+    + "Locked picks are final. Projected picks (marked ~) assume every game not yet played goes to the team with the higher regular-season Max PF.";
+}
+
 /* ---------- boot ---------- */
 let resizeTimer, lastTrendWidth = 0;
 new ResizeObserver(([entry]) => {
@@ -477,7 +560,7 @@ fetch("data.json", { cache: "no-cache" })
     pick.addEventListener("change", e => setTeam(+e.target.value));
 
     renderTiles(); renderStandings(); renderHeat(); renderWeekly();
-    renderPlayerControls(); renderPlayers();
+    renderPlayerControls(); renderPlayers(); renderDraft();
     route();
   })
   .catch(err => {
