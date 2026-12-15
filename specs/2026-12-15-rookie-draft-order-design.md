@@ -64,12 +64,12 @@ A heading, "Rookie draft order (2027 draft)", then three tables and a note. All 
 
 **Picks table (12 rows).** Columns: Pick, Team, Status, Max PF, R1 owner, R2 owner, R3 owner.
 - Status reads Locked or Projected.
-- Max PF shows the number that set or projected the pick (picks 1 to 6 and every projected pick). It is blank for a locked playoff pick, which a game result set.
+- Max PF shows the number that set or projected the pick (picks 1 to 6 and every projected pick). It shows a dash for a locked playoff pick, which a game result set.
 - Owner cells show the current owner. An owner that differs from the slot's team is visually marked as a traded pick.
 - A row is tinted (`me`) when the highlighted team is the row's team. An owner cell is emphasised when it names the highlighted team.
 
 **Playoff teams table (6 rows).** Columns: Seed, Team, Max PF, Status, Pick, Possible picks.
-- Status is a short label for the team's latest result: Round 1 bye, Won round 1, Lost round 1, Won round 2, Lost round 2, Champion, Runner-up, Third place, Fourth place, Fifth place, Sixth place.
+- Status is a short label for the team's latest result: Playing round 1 (no result yet), Round 1 bye, Won round 1, Lost round 1, Won round 2, Lost round 2, Champion, Runner-up, Third place, Fourth place, Fifth place, Sixth place.
 - Pick is the team's pick, marked Locked or Projected.
 - Possible picks is the set of picks the team can still finish with. Before week 15, the two bye teams show 9 to 12 and the other four show 7 to 12. The set narrows as games finish and ends as one pick.
 
