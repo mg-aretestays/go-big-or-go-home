@@ -8,6 +8,7 @@ Design: specs/2026-12-15-rookie-draft-order-design.md
 PLAYOFF_TEAMS = 6
 GAME_COUNT = 7
 PLACEMENT_GAMES = [1, 3, 5]  # bracket `p` values: championship, third-place and fifth-place games
+FINISH_LABELS = {1: "Champion", 2: "Runner-up", 3: "Third place", 4: "Fourth place", 5: "Fifth place", 6: "Sixth place"}
 
 
 class BracketShapeError(ValueError):
@@ -67,6 +68,43 @@ def _by_max_pf(rows):
     return choose
 
 
+def _possible(games):
+    """{roster id: set of finishes still reachable}, over every outcome of the games not yet played."""
+    reach = {}
+
+    def walk(i, results):
+        if i == len(games):
+            for rid, place in _finishes(games, results).items():
+                reach.setdefault(rid, set()).add(place)
+            return
+        game = games[i]
+        if _has_winner(game):
+            walk(i + 1, {**results, game["m"]: (game["w"], game["l"])})
+            return
+        a, b = _sides(game, results)
+        for winner, loser in ((a, b), (b, a)):
+            walk(i + 1, {**results, game["m"]: (winner, loser)})
+
+    walk(0, {})
+    return reach
+
+
+def _labels(games, playoff):
+    """{roster id: short text for the team's latest recorded result}"""
+    byes = {g[key] for g in games if g["r"] == 2 for key in ("t1", "t2")
+            if g.get(key) is not None and not g.get(key + "_from")}
+    label = {rid: "Round 1 bye" if rid in byes else "Playing round 1" for rid in playoff}
+    for game in games:  # in round order, so a later game overwrites an earlier result
+        if not _has_winner(game):
+            continue
+        if game.get("p"):
+            won, lost = FINISH_LABELS[game["p"]], FINISH_LABELS[game["p"] + 1]
+        else:
+            won, lost = f"Won round {game['r']}", f"Lost round {game['r']}"
+        label[game["w"]], label[game["l"]] = won, lost
+    return label
+
+
 def _check_shape(games, rows):
     """Raise BracketShapeError unless the bracket is the expected 6-team shape. Returns the playoff roster ids."""
     if len(games) != GAME_COUNT or sorted(g["p"] for g in games if g.get("p")) != PLACEMENT_GAMES:
@@ -102,16 +140,28 @@ def build_draft(teams, bracket, traded_picks, *, season, reg_weeks, scored_weeks
 
     out_of_playoffs = sorted((t for t in teams if t["rid"] not in playoff), key=lambda t: (t["maxPf"], t["pf"]))
     n = len(out_of_playoffs)
+
+    def pick_for(place):  # final finish 1 to 6 -> pick number
+        return n + PLAYOFF_TEAMS + 1 - place
+
     picks = [{"pick": i, "status": "locked", "rid": t["rid"], "maxPf": t["maxPf"]}
              for i, t in enumerate(out_of_playoffs, 1)]
-
     finish = _finishes(games, _play(games, _by_max_pf(rows)))
     played = {g["p"] for g in games if g.get("p") and _has_winner(g)}
     for rid, place in finish.items():
         locked = (place if place % 2 else place - 1) in played  # the placement game that fixes this finish
-        pick = {"pick": n + PLAYOFF_TEAMS + 1 - place, "status": "locked" if locked else "projected", "rid": rid}
+        pick = {"pick": pick_for(place), "status": "locked" if locked else "projected", "rid": rid}
         if not locked:
             pick["maxPf"] = rows[rid]["maxPf"]
         picks.append(pick)
     picks.sort(key=lambda p: p["pick"])
-    return {"picks": picks}
+
+    status = {p["pick"]: p["status"] for p in picks}
+    reach, labels = _possible(games), _labels(games, playoff)
+    playoff_teams = [
+        {"rid": rid, "seed": rows[rid]["place"], "maxPf": rows[rid]["maxPf"], "label": labels[rid],
+         "pick": pick_for(finish[rid]), "pickStatus": status[pick_for(finish[rid])],
+         "possible": sorted(pick_for(place) for place in reach[rid])}
+        for rid in sorted(playoff, key=lambda r: rows[r]["place"])]
+    through = reg_weeks + max((g["r"] for g in games if _has_winner(g)), default=0)
+    return {"season": season, "rounds": rounds, "through": through, "picks": picks, "teams": playoff_teams}

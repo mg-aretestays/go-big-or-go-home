@@ -154,5 +154,47 @@ class WrongShape(unittest.TestCase):
             build(teams, load("bracket_2025_final.json"))
 
 
+def team_rows(draft):
+    """{roster id: playoff team row}"""
+    return {t["rid"]: t for t in draft["teams"]}
+
+
+class PlayoffTeams(unittest.TestCase):
+    def test_before_week_15(self):
+        draft = build(teams_2025(), cut_after(load("bracket_2025_final.json"), 0))
+        rows = team_rows(draft)
+        self.assertEqual(draft["through"], 14)
+        self.assertEqual([t["rid"] for t in draft["teams"]], [9, 2, 1, 8, 5, 7])  # in seed order
+        self.assertEqual((rows[9]["seed"], rows[9]["maxPf"]), (1, 2200.0))
+        self.assertEqual((rows[9]["label"], rows[9]["possible"]), ("Round 1 bye", [9, 10, 11, 12]))
+        self.assertEqual((rows[1]["label"], rows[1]["possible"]), ("Playing round 1", [7, 8, 9, 10, 11, 12]))
+        self.assertEqual((rows[1]["pick"], rows[1]["pickStatus"]), (8, "projected"))
+
+    def test_after_round_1(self):
+        draft = build(teams_2025(), cut_after(load("bracket_2025_final.json"), 1))
+        self.assertEqual(draft["through"], 15)
+        self.assertEqual({r: (t["label"], t["possible"]) for r, t in team_rows(draft).items()}, {
+            9: ("Round 1 bye", [9, 10, 11, 12]), 2: ("Round 1 bye", [9, 10, 11, 12]),
+            1: ("Won round 1", [9, 10, 11, 12]), 5: ("Won round 1", [9, 10, 11, 12]),
+            7: ("Lost round 1", [7, 8]), 8: ("Lost round 1", [7, 8])})
+
+    def test_after_week_16(self):
+        draft = build(teams_2025(), cut_after(load("bracket_2025_final.json"), 2))
+        self.assertEqual(draft["through"], 16)
+        self.assertEqual({r: (t["label"], t["possible"]) for r, t in team_rows(draft).items()}, {
+            7: ("Sixth place", [7]), 8: ("Fifth place", [8]),
+            1: ("Lost round 2", [9, 10]), 2: ("Lost round 2", [9, 10]),
+            9: ("Won round 2", [11, 12]), 5: ("Won round 2", [11, 12])})
+
+    def test_finished_bracket(self):
+        draft = build(teams_2025(), load("bracket_2025_final.json"))
+        self.assertEqual(draft["through"], 17)
+        self.assertEqual({r: (t["label"], t["pick"], t["possible"], t["pickStatus"])
+                          for r, t in team_rows(draft).items()}, {
+            5: ("Champion", 12, [12], "locked"), 9: ("Runner-up", 11, [11], "locked"),
+            2: ("Third place", 10, [10], "locked"), 1: ("Fourth place", 9, [9], "locked"),
+            8: ("Fifth place", 8, [8], "locked"), 7: ("Sixth place", 7, [7], "locked")})
+
+
 if __name__ == "__main__":
     unittest.main()
