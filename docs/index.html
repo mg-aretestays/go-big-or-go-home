@@ -101,7 +101,7 @@ nav.tabs a {
 }
 nav.tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--series-1); }
 
-main { padding: 20px 0 48px; }
+main.wrap { padding-top: 20px; padding-bottom: 48px; }  /* main.wrap, so this beats .wrap's "padding: 0 16px" */
 section.view { display: none; }
 section.view.active { display: block; }
 h2 { font-size: 17px; margin: 28px 0 10px; }
