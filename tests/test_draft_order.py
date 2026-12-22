@@ -3,7 +3,7 @@ import json
 import unittest
 from pathlib import Path
 
-from draft_order import BracketShapeError, build_draft
+from draft_order import BracketShapeError, build_draft, pick_number, resolve_games
 
 FIXTURES = Path(__file__).with_name("fixtures")
 
@@ -176,6 +176,38 @@ class ScoredResults(unittest.TestCase):
                           9: "Round 1 bye", 2: "Round 1 bye"})
         self.assertEqual((rows[4]["possible"], rows[6]["possible"]), ([7, 8], [7, 8]))
         self.assertEqual((rows[5]["possible"], rows[10]["possible"]), ([9, 10, 11, 12], [9, 10, 11, 12]))
+
+
+# Real week 15 scores, 2026-12-22. Rosters 9 and 2 had byes but still have a week 15 score.
+WEEK_15_2026 = {1: {5: 155.12, 4: 120.64, 10: 113.04, 6: 94.88, 9: 175.0, 2: 131.32}}
+
+
+class PickNumber(unittest.TestCase):
+    def test_every_finish_with_six_non_playoff_teams(self):
+        # champion 12, runner-up 11, third 10, fourth 9, then the fifth-place game: winner 7, loser 8
+        self.assertEqual([pick_number(place, 6) for place in range(1, 7)], [12, 11, 10, 9, 7, 8])
+
+
+class ResolveGames(unittest.TestCase):
+    def test_scores_decide_round_1_and_open_the_next_games(self):
+        games = {g["m"]: g for g in resolve_games(load("bracket_2026_week15.json"), WEEK_15_2026)}
+        self.assertEqual([(games[m]["w"], games[m]["l"], games[m]["via"]) for m in (1, 2)], [(5, 4, "scores"), (10, 6, "scores")])
+        teams = lambda m: [side["rid"] for side in games[m]["sides"]]
+        self.assertEqual([teams(3), teams(4), teams(5)], [[9, 5], [2, 10], [4, 6]])
+        self.assertEqual([games[m]["via"] for m in (3, 4, 5, 6, 7)], [None] * 5)
+
+    def test_a_game_waiting_on_an_earlier_game_has_no_team_yet(self):
+        games = {g["m"]: g for g in resolve_games(load("bracket_2026_week15.json"), WEEK_15_2026)}
+        self.assertEqual([side["rid"] for side in games[6]["sides"]], [None, None])
+        self.assertEqual([side["from"] for side in games[6]["sides"]], [{"kind": "w", "m": 3}, {"kind": "w", "m": 4}])
+        self.assertEqual([side["from"] for side in games[7]["sides"]], [{"kind": "l", "m": 3}, {"kind": "l", "m": 4}])
+        self.assertEqual([side["from"] for side in games[1]["sides"]], [None, None])
+
+    def test_recorded_results_are_marked_as_sleeper_results(self):
+        games = resolve_games(load("bracket_2025_final.json"), {})
+        self.assertEqual({g["via"] for g in games}, {"sleeper"})
+        self.assertEqual([g["m"] for g in games], [1, 2, 3, 4, 5, 6, 7])
+        self.assertEqual([[s["rid"] for s in g["sides"]] for g in games[5:]], [[9, 5], [1, 2]])  # championship, third place
 
 
 class NonPlayoffPicks(unittest.TestCase):

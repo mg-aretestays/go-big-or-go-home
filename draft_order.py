@@ -82,9 +82,45 @@ def _decided_by_scores(bracket, scores):
         if a is None or b is None or points.get(a) is None or points.get(b) is None or points[a] == points[b]:
             continue  # a tie waits for Sleeper's own result
         winner, loser = (a, b) if points[a] > points[b] else (b, a)
-        game["w"], game["l"] = winner, loser
+        game["w"], game["l"], game["via"] = winner, loser, "scores"
         results[game["m"]] = (winner, loser)
     return games
+
+
+def resolve_games(bracket, scores):
+    """Every game of the bracket, in game order, with its teams and result as far as they are known.
+
+    Returns [{"m", "r", "p", "sides", "w", "l", "via"}]. via is "sleeper" for a recorded result, "scores" for one
+    decided by final scores (see _decided_by_scores) and None for a game still to be played. Each side is
+    {"rid", "from"}: rid is the team, or None while the game it comes from is undecided, and from names that game
+    as {"kind": "w" or "l", "m": game number} (None for a team seeded straight into the game).
+    """
+    results, out = {}, []
+    for game in _decided_by_scores(bracket, scores):
+        sides = []
+        for key in ("t1", "t2"):
+            ref = game.get(key + "_from")
+            if ref:
+                (kind, m), = ref.items()
+                rid = results[m][0 if kind == "w" else 1] if m in results else game.get(key)
+                sides.append({"rid": rid, "from": {"kind": kind, "m": m}})
+            else:
+                sides.append({"rid": game.get(key), "from": None})
+        decided = _has_winner(game)
+        if decided:
+            results[game["m"]] = (game["w"], game["l"])
+        out.append({"m": game["m"], "r": game["r"], "p": game.get("p"), "sides": sides,
+                    "w": game["w"] if decided else None, "l": game["l"] if decided else None,
+                    "via": (game.get("via") or "sleeper") if decided else None})
+    return out
+
+
+def pick_number(place, n):
+    """The rookie draft pick for a final finish (1 to 6) when n teams missed the playoffs and pick first."""
+    game = place if place % 2 else place - 1  # the placement game that decides this finish
+    if game in WINNER_TAKES_EARLIER:
+        place = 2 * game + 1 - place  # the two finishes of the pair trade picks
+    return n + PLAYOFF_TEAMS + 1 - place
 
 
 def _by_max_pf(rows):
@@ -173,10 +209,7 @@ def build_draft(teams, bracket, traded_picks, *, season, reg_weeks, scored_weeks
     n = len(out_of_playoffs)
 
     def pick_for(place):  # final finish 1 to 6 -> pick number
-        game = place if place % 2 else place - 1  # the placement game that decides this finish
-        if game in WINNER_TAKES_EARLIER:
-            place = 2 * game + 1 - place  # the two finishes of the pair trade picks
-        return n + PLAYOFF_TEAMS + 1 - place
+        return pick_number(place, n)
 
     picks = [{"pick": i, "status": "locked", "rid": t["rid"], "maxPf": t["maxPf"]}
              for i, t in enumerate(out_of_playoffs, 1)]
