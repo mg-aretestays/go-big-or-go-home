@@ -15,13 +15,28 @@ from draft_order import BracketShapeError, build_draft
 OUT = Path(__file__).with_name("docs") / "data.json"
 
 
-def draft_block(team_rows, reg_weeks, scored_weeks, rounds):
-    """The `draft` section of data.json, or None while the order cannot be shown yet."""
+def playoff_scores(reg_weeks, scored_leg):
+    """{bracket round: {roster id: points}} for the playoff weeks Sleeper has fully scored.
+
+    Playoff week reg_weeks + 1 is round 1. Sleeper records a game's winner a day after its scores are final,
+    so build_draft uses these scores to decide games that have no recorded winner yet.
+    """
+    return {week - reg_weeks: {m["roster_id"]: m["points"] for m in api(f"league/{LEAGUE_ID}/matchups/{week}")
+                               if m.get("points") is not None}
+            for week in range(reg_weeks + 1, scored_leg + 1)}
+
+
+def draft_block(team_rows, reg_weeks, scored_weeks, rounds, scored_leg):
+    """The `draft` section of data.json, or None while the order cannot be shown yet.
+
+    scored_leg is the last week Sleeper has fully scored, playoff weeks included. The season numbers stop at
+    reg_weeks; only the draft order reads the playoff weeks.
+    """
     try:
         return build_draft(team_rows, api(f"league/{LEAGUE_ID}/winners_bracket"),
                            api(f"league/{LEAGUE_ID}/traded_picks"),
                            season=str(int(SEASON) + 1), reg_weeks=reg_weeks, scored_weeks=scored_weeks,
-                           rounds=rounds)
+                           rounds=rounds, scores=playoff_scores(reg_weeks, scored_leg))
     except BracketShapeError as e:  # a bracket problem must not block the standings refresh
         print(f"Draft order skipped: {e}")
         return None
@@ -69,7 +84,8 @@ def main():
                    "regWeeks": reg_weeks, "updated": datetime.now(timezone.utc).isoformat(timespec="minutes")},
         "teams": team_rows,
         "players": players,
-        "draft": draft_block(team_rows, reg_weeks, len(weeks), league["settings"]["draft_rounds"]),
+        "draft": draft_block(team_rows, reg_weeks, len(weeks), league["settings"]["draft_rounds"],
+                             args.weeks or league["settings"]["last_scored_leg"]),
     }
     # Leave the file alone when only the timestamp would change, so backup runs commit nothing.
     if OUT.exists():
