@@ -9,6 +9,9 @@ PLAYOFF_TEAMS = 6
 GAME_COUNT = 7
 PLACEMENT_GAMES = [1, 3, 5]  # bracket `p` values: championship, third-place and fifth-place games
 FINISH_LABELS = {1: "Champion", 2: "Runner-up", 3: "Third place", 4: "Fourth place", 5: "Fifth place", 6: "Sixth place"}
+# Each placement game sets one pair of picks. In the games listed here the winner takes the earlier pick
+# of the pair (the fifth-place game: winner pick 7, loser pick 8). In the others the loser takes it.
+WINNER_TAKES_EARLIER = {5}
 
 
 class BracketShapeError(ValueError):
@@ -142,6 +145,9 @@ def build_draft(teams, bracket, traded_picks, *, season, reg_weeks, scored_weeks
     n = len(out_of_playoffs)
 
     def pick_for(place):  # final finish 1 to 6 -> pick number
+        game = place if place % 2 else place - 1  # the placement game that decides this finish
+        if game in WINNER_TAKES_EARLIER:
+            place = 2 * game + 1 - place  # the two finishes of the pair trade picks
         return n + PLAYOFF_TEAMS + 1 - place
 
     picks = [{"pick": i, "status": "locked", "rid": t["rid"], "maxPf": t["maxPf"]}

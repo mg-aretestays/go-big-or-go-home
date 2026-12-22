@@ -59,25 +59,26 @@ class PlayoffPicks(unittest.TestCase):
     def test_finished_bracket_locks_every_playoff_pick(self):
         draft = build(teams_2025(), load("bracket_2025_final.json"))
         self.assertEqual(playoff_picks(draft), {
-            7: (7, "locked"), 8: (8, "locked"), 9: (1, "locked"),
+            7: (8, "locked"), 8: (7, "locked"), 9: (1, "locked"),
             10: (2, "locked"), 11: (9, "locked"), 12: (5, "locked")})
 
     def test_before_week_15_every_playoff_pick_is_projected_from_max_pf(self):
         draft = build(teams_2025(), cut_after(load("bracket_2025_final.json"), 0))
         self.assertEqual(playoff_picks(draft), {
-            7: (8, "projected"), 8: (1, "projected"), 9: (7, "projected"),
+            7: (1, "projected"), 8: (8, "projected"), 9: (7, "projected"),
             10: (5, "projected"), 11: (9, "projected"), 12: (2, "projected")})
 
     def test_after_round_1_the_two_losers_hold_picks_7_and_8(self):
+        # The higher Max PF of the two wins the fifth-place game, and the winner takes pick 7.
         draft = build(teams_2025(), cut_after(load("bracket_2025_final.json"), 1))
         self.assertEqual(playoff_picks(draft), {
-            7: (8, "projected"), 8: (7, "projected"), 9: (1, "projected"),
+            7: (7, "projected"), 8: (8, "projected"), 9: (1, "projected"),
             10: (5, "projected"), 11: (9, "projected"), 12: (2, "projected")})
 
     def test_after_week_16_picks_7_and_8_lock_and_the_rest_follow_the_bracket(self):
         draft = build(teams_2025(), cut_after(load("bracket_2025_final.json"), 2))
         self.assertEqual(playoff_picks(draft), {
-            7: (7, "locked"), 8: (8, "locked"), 9: (1, "projected"),
+            7: (8, "locked"), 8: (7, "locked"), 9: (1, "projected"),
             10: (2, "projected"), 11: (5, "projected"), 12: (9, "projected")})
 
     def test_projected_picks_carry_max_pf_and_locked_playoff_picks_do_not(self):
@@ -93,15 +94,27 @@ class PlayoffPicks(unittest.TestCase):
                 game["w"] = game["l"] = None
         draft = build(teams_2025(), bracket)
         self.assertEqual(playoff_picks(draft), {
-            7: (8, "projected"), 8: (7, "projected"), 9: (1, "locked"),
+            7: (7, "projected"), 8: (8, "projected"), 9: (1, "locked"),
             10: (2, "locked"), 11: (9, "locked"), 12: (5, "locked")})
 
+    def test_fifth_place_winner_takes_the_earlier_pick_but_third_place_loser_does(self):
+        # Fifth-place game: the winner takes pick 7 and the loser pick 8.
+        # Third-place game: the loser takes pick 9 and the winner pick 10.
+        for winner, loser in ((8, 7), (7, 8)):
+            bracket = load("bracket_2025_final.json")
+            for game in bracket:
+                if game["m"] == 5:
+                    game["w"], game["l"] = winner, loser
+            picks = playoff_picks(build(teams_2025(), bracket))
+            self.assertEqual((picks[7][0], picks[8][0]), (winner, loser))
+            self.assertEqual((picks[9][0], picks[10][0]), (1, 2))  # roster 2 won the third-place game
+
     def test_this_seasons_bracket_follows_the_bracket_not_a_plain_sort(self):
-        # A plain sort by Max PF would put roster 6 at pick 8 and roster 4 at pick 9,
-        # but rosters 6 and 10 meet in round 1, so only one of them can be a round 1 loser.
+        # A plain sort by Max PF would give picks 7 and 8 to rosters 10 and 6 and pick 9 to roster 4.
+        # But rosters 10 and 6 meet in round 1, so only one of them can be a round 1 loser.
         draft = build(load("teams_2026_12_15.json"), load("bracket_2026_week15.json"))
         self.assertEqual({k: v[0] for k, v in playoff_picks(draft).items()},
-                         {7: 10, 8: 4, 9: 6, 10: 5, 11: 9, 12: 2})
+                         {7: 4, 8: 10, 9: 6, 10: 5, 11: 9, 12: 2})
         self.assertEqual({v[1] for v in playoff_picks(draft).values()}, {"projected"})
 
 
@@ -168,7 +181,7 @@ class PlayoffTeams(unittest.TestCase):
         self.assertEqual((rows[9]["seed"], rows[9]["maxPf"]), (1, 2200.0))
         self.assertEqual((rows[9]["label"], rows[9]["possible"]), ("Round 1 bye", [9, 10, 11, 12]))
         self.assertEqual((rows[1]["label"], rows[1]["possible"]), ("Playing round 1", [7, 8, 9, 10, 11, 12]))
-        self.assertEqual((rows[1]["pick"], rows[1]["pickStatus"]), (8, "projected"))
+        self.assertEqual((rows[1]["pick"], rows[1]["pickStatus"]), (7, "projected"))
 
     def test_after_round_1(self):
         draft = build(teams_2025(), cut_after(load("bracket_2025_final.json"), 1))
@@ -182,7 +195,7 @@ class PlayoffTeams(unittest.TestCase):
         draft = build(teams_2025(), cut_after(load("bracket_2025_final.json"), 2))
         self.assertEqual(draft["through"], 16)
         self.assertEqual({r: (t["label"], t["possible"]) for r, t in team_rows(draft).items()}, {
-            7: ("Sixth place", [7]), 8: ("Fifth place", [8]),
+            7: ("Sixth place", [8]), 8: ("Fifth place", [7]),
             1: ("Lost round 2", [9, 10]), 2: ("Lost round 2", [9, 10]),
             9: ("Won round 2", [11, 12]), 5: ("Won round 2", [11, 12])})
 
@@ -193,7 +206,7 @@ class PlayoffTeams(unittest.TestCase):
                           for r, t in team_rows(draft).items()}, {
             5: ("Champion", 12, [12], "locked"), 9: ("Runner-up", 11, [11], "locked"),
             2: ("Third place", 10, [10], "locked"), 1: ("Fourth place", 9, [9], "locked"),
-            8: ("Fifth place", 8, [8], "locked"), 7: ("Sixth place", 7, [7], "locked")})
+            8: ("Fifth place", 7, [7], "locked"), 7: ("Sixth place", 8, [8], "locked")})
 
 
 # Sleeper lists only picks that changed hands. roster_id is the team whose slot it is, owner_id the holder.
