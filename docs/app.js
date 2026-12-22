@@ -61,9 +61,10 @@ const hideTip = () => { tip.style.display = "none"; };
 /* ---------- routing ---------- */
 function route() {
   const view = (location.hash || "#overview").slice(1);
-  const views = ["overview", "heatmap", "weekly", "draft", "players", "guidelines"];
-  // The Draft Picks tab exists only while data.json carries a draft block.
-  const valid = views.includes(view) && (view !== "draft" || (DATA && DATA.draft)) ? view : "overview";
+  const views = ["overview", "playoffs", "heatmap", "weekly", "draft", "players", "guidelines"];
+  // The Playoffs Overview and Draft Picks tabs exist only while data.json carries their block.
+  const needs = { playoffs: DATA && DATA.playoffs, draft: DATA && DATA.draft };
+  const valid = views.includes(view) && (!(view in needs) || needs[view]) ? view : "overview";
   document.querySelectorAll("section.view").forEach(s => s.classList.toggle("active", s.id === "view-" + valid));
   document.querySelectorAll("nav.tabs a").forEach(a => {
     if (a.dataset.view === valid) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
@@ -78,7 +79,7 @@ function setTeam(rid) {
   state.team = rid;
   store.set("team", rid);
   $("#team-pick").value = rid;
-  renderStandings(); renderTrend(); renderHeat(); renderWeekly(); renderPlayers(); renderDraft();
+  renderStandings(); renderTrend(); renderHeat(); renderWeekly(); renderPlayers(); renderPlayoffs(); renderDraft();
 }
 
 /* ---------- overview ---------- */
@@ -526,6 +527,88 @@ function renderDraft() {
   renderDraftHoldings(D);
 }
 
+/* ---------- playoffs overview ---------- */
+function bracketCard(g) {
+  const done = g.state === "final";
+  const side = s => {
+    if (s.rid == null) {
+      return el("div", { class: "side tbd" }, el("div", { class: "team-cell" },
+        el("div", { class: "h" }, `${s.from.kind === "w" ? "Winner" : "Loser"} of game ${s.from.m}`)));
+    }
+    const t = BY_RID[s.rid], win = done && g.winner === s.rid;
+    return el("div", { class: "side" + (done && !win ? " loser" : "") },
+      el("div", { class: "team-cell" },
+        el("div", { class: "h" }, t.handle, done ? el("span", { class: "badge" + (win ? " w" : "") }, win ? "W" : "L") : null),
+        el("div", { class: "n" }, `Seed ${s.seed} · ${t.name}`)),
+      el("div", { class: "score" }, s.pts == null ? "" : fmt(s.pts)));
+  };
+  const tied = g.state === "next" && g.sides.every(s => s.pts != null);
+  return el("div", { class: "card matchup" + (g.sides.some(s => s.rid === state.team) ? " me" : "") },
+    el("div", { class: "gm" }, el("span", {}, el("b", {}, `Game ${g.m}`), g.p ? ` · ${g.name}` : ""),
+      el("span", {}, done ? "Final" : g.state === "next" ? "Up next" : "Later")),
+    g.sides.map(side),
+    g.stake ? el("div", { class: "meta" }, `Winner takes pick ${g.stake.winner}, loser takes pick ${g.stake.loser}`) : null,
+    tied ? el("div", { class: "meta" }, "Scores are tied. Waiting on Sleeper.") : null);
+}
+
+function playoffsStatus(P) {
+  if (P.champion != null) return `The playoffs are over. Champion: ${BY_RID[P.champion].handle}.`;
+  const rounds = [...new Set(P.games.map(g => g.r))];
+  const finished = rounds.filter(r => P.games.filter(g => g.r === r).every(g => g.state === "final"));
+  return (finished.length ? `Round ${finished.at(-1)} is final. ` : "") + `Next up: round ${P.next.round}, week ${P.next.week}.`;
+}
+
+function renderBracket(P) {
+  const rounds = [...new Set(P.games.map(g => g.r))];
+  $("#playoffs-bracket").replaceChildren(...rounds.map(r => {
+    const games = P.games.filter(g => g.r === r);
+    return el("div", { class: "round" }, el("h3", {}, `Round ${r} · Week ${games[0].week}`),
+      el("div", { class: "matchups" }, games.map(bracketCard)));
+  }));
+}
+
+function renderGuide(P) {
+  const owner = BY_RID[state.team], G = P.guide[state.team], box = $("#playoffs-guide");
+  $("#guide-title").textContent = `Root-for guide: ${owner.handle}'s picks`;
+  if (!G || !G.holds.length) {
+    $("#guide-note").textContent = "";
+    box.replaceChildren(el("div", { class: "card" }, `${owner.handle} holds no picks that depend on the playoffs.`));
+    return;
+  }
+  $("#guide-note").textContent = "The playoff picks this owner holds and the games that can move them. An earlier pick is better, and 1st-round picks count first. Each result shows where the picks would land, with later games projected from regular-season Max PF.";
+  const th = (label, left) => el("th", { class: left ? "l" : null, scope: "col" }, label);
+  const pickText = p => slotLabel(p.round, p.pick) + (p.from !== state.team ? ` (${bare(BY_RID[p.from].handle)})` : "");
+  const holds = el("table", {}, el("thead", {}, el("tr", {}, th("Pick", true), th("Possible picks", true))),
+    el("tbody", {}, G.holds.map(h => el("tr", {},
+      el("td", { class: "l" }, el("div", { class: "team-cell" }, el("div", { class: "h" }, pickText(h)), el("div", { class: "n" }, statusText(h.status)))),
+      el("td", { class: "l" }, pickRange(h.possible))))));
+  const game = gg => {
+    const g = P.games.find(x => x.m === gg.m);
+    const [a, b] = g.sides.map(s => BY_RID[s.rid].handle);
+    const affects = gg.outcomes.some(o => o.picks.length);
+    return el("div", { class: "card matchup guide-game" },
+      el("div", { class: "gm" }, el("span", {}, el("b", {}, `Game ${g.m}`), g.p ? ` · ${g.name}` : ""), el("span", {}, `Week ${g.week}`)),
+      el("div", { class: "team-cell" }, el("div", { class: "h" }, `${a} vs ${b}`)),
+      el("div", { class: "verdict" }, !affects ? "No effect on these picks."
+        : gg.root == null ? "Either result works out the same for these picks."
+        : ["Root for ", el("b", {}, BY_RID[gg.root].handle)]),
+      affects ? gg.outcomes.map(o => el("div", { class: "outcome" },
+        `If ${BY_RID[o.winner].handle} wins: ${o.picks.map(pickText).join(", ")}`)) : null);
+  };
+  box.replaceChildren(el("div", { class: "card scroll" }, holds),
+    G.games.length ? el("div", { class: "matchups", style: "margin-top:12px" }, G.games.map(game))
+      : el("p", { class: "note" }, "No games left that can move these picks."));
+}
+
+function renderPlayoffs() {
+  const P = DATA.playoffs;
+  $("#tab-playoffs").hidden = !P;
+  if (!P) return;
+  $("#playoffs-status").textContent = playoffsStatus(P);
+  renderBracket(P);
+  renderGuide(P);
+}
+
 /* ---------- boot ---------- */
 let resizeTimer, lastTrendWidth = 0;
 new ResizeObserver(([entry]) => {
@@ -558,7 +641,7 @@ fetch("data.json", { cache: "no-cache" })
     pick.addEventListener("change", e => setTeam(+e.target.value));
 
     renderTiles(); renderStandings(); renderHeat(); renderWeekly();
-    renderPlayerControls(); renderPlayers(); renderDraft();
+    renderPlayerControls(); renderPlayers(); renderPlayoffs(); renderDraft();
     route();
   })
   .catch(err => {

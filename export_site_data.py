@@ -11,6 +11,7 @@ from pathlib import Path
 from build_gbgh_2026 import (FP_POSITIONS, FP_SCORING, FP_SCORING_LABEL, LEAGUE_ID, SEASON, api,
                              load_fantasypros, league_owners, load_season, player_totals)
 from draft_order import BracketShapeError, build_draft
+from playoffs import build_playoffs
 
 OUT = Path(__file__).with_name("docs") / "data.json"
 
@@ -26,20 +27,21 @@ def playoff_scores(reg_weeks, scored_leg):
             for week in range(reg_weeks + 1, scored_leg + 1)}
 
 
-def draft_block(team_rows, reg_weeks, scored_weeks, rounds, scored_leg):
-    """The `draft` section of data.json, or None while the order cannot be shown yet.
+def playoff_blocks(team_rows, reg_weeks, scored_weeks, rounds, scored_leg):
+    """The `draft` and `playoffs` sections of data.json, each None while it cannot be shown yet.
 
     scored_leg is the last week Sleeper has fully scored, playoff weeks included. The season numbers stop at
-    reg_weeks; only the draft order reads the playoff weeks.
+    reg_weeks; only these two sections read the playoff weeks.
     """
     try:
-        return build_draft(team_rows, api(f"league/{LEAGUE_ID}/winners_bracket"),
-                           api(f"league/{LEAGUE_ID}/traded_picks"),
-                           season=str(int(SEASON) + 1), reg_weeks=reg_weeks, scored_weeks=scored_weeks,
-                           rounds=rounds, scores=playoff_scores(reg_weeks, scored_leg))
+        bracket = api(f"league/{LEAGUE_ID}/winners_bracket")
+        traded = api(f"league/{LEAGUE_ID}/traded_picks")
+        args = {"season": str(int(SEASON) + 1), "reg_weeks": reg_weeks, "scored_weeks": scored_weeks,
+                "rounds": rounds, "scores": playoff_scores(reg_weeks, scored_leg)}
+        return build_draft(team_rows, bracket, traded, **args), build_playoffs(team_rows, bracket, traded, **args)
     except BracketShapeError as e:  # a bracket problem must not block the standings refresh
-        print(f"Draft order skipped: {e}")
-        return None
+        print(f"Draft order and playoffs skipped: {e}")
+        return None, None
 
 
 def main():
@@ -79,13 +81,15 @@ def main():
                              key=lambda t: -t["fpts"]),
         }
 
+    draft, playoffs = playoff_blocks(team_rows, reg_weeks, len(weeks), league["settings"]["draft_rounds"],
+                                     args.weeks or league["settings"]["last_scored_leg"])
     data = {
         "league": {"name": league["name"], "season": SEASON, "weeks": weeks,
                    "regWeeks": reg_weeks, "updated": datetime.now(timezone.utc).isoformat(timespec="minutes")},
         "teams": team_rows,
         "players": players,
-        "draft": draft_block(team_rows, reg_weeks, len(weeks), league["settings"]["draft_rounds"],
-                             args.weeks or league["settings"]["last_scored_leg"]),
+        "draft": draft,
+        "playoffs": playoffs,
     }
     # Leave the file alone when only the timestamp would change, so backup runs commit nothing.
     if OUT.exists():

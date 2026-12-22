@@ -170,6 +170,14 @@ tr.me td { background: var(--accent-wash); }
 .matchup.me { outline: 2px solid var(--series-1); }
 .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); margin-left: 6px; vertical-align: 1px; }
 .badge.w { background: var(--ink); color: var(--surface); }
+#playoffs-bracket, #playoffs-guide { margin-top: 12px; }
+.round + .round { margin-top: 20px; }
+.round h3 { font-size: 14px; margin: 0 0 8px; color: var(--ink-2); }
+.matchup .gm { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+.matchup .gm b { color: var(--ink-2); }
+.matchup .side.tbd .h { color: var(--muted); font-weight: 500; }
+.guide-game .verdict { margin: 4px 0 2px; }
+.guide-game .outcome { color: var(--ink-2); font-size: 13px; margin-top: 4px; }
 
 .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
 .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
@@ -206,6 +214,7 @@ footer a { color: var(--ink-2); }
 <nav class="tabs" aria-label="Sections">
   <div class="wrap">
     <a href="#overview" data-view="overview">Overview</a>
+    <a href="#playoffs" data-view="playoffs" id="tab-playoffs" hidden>Playoffs Overview</a>
     <a href="#heatmap" data-view="heatmap">Heat map</a>
     <a href="#weekly" data-view="weekly">Weekly results</a>
     <a href="#draft" data-view="draft" id="tab-draft" hidden>Draft Picks</a>
@@ -226,6 +235,15 @@ footer a { color: var(--ink-2); }
       <p class="note"><button type="button" id="trend-table-toggle">Show as table</button></p>
       <div class="scroll" id="trend-table" hidden></div>
     </div>
+  </section>
+
+  <section class="view" id="view-playoffs">
+    <h2>Bracket</h2>
+    <p class="note" id="playoffs-status"></p>
+    <div id="playoffs-bracket"></div>
+    <h2 id="guide-title">Root-for guide</h2>
+    <p class="note" id="guide-note"></p>
+    <div id="playoffs-guide"></div>
   </section>
 
   <section class="view" id="view-heatmap">
@@ -437,6 +455,6 @@ footer a { color: var(--ink-2); }
   Updated automatically every Tuesday. <span id="updated"></span>
 </footer>
 <div class="tooltip" id="tip" role="status"></div>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
