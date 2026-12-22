@@ -95,7 +95,7 @@ A heading, "Rookie draft order (2027 draft)", then three tables. All tables use 
 1. **Correction.** In the "9. Playoffs" card, change "8 teams make it" to "6 teams make it". This matches Sleeper's `playoff_teams` setting and the 12-team league.
 2. **New Amendment #4, "Rookie Draft Order for Playoff Teams".** Added after Amendment #3, in the same card format, with the note "Added 12/15/2026; updated 12/22/2026; effective for the 2027 rookie draft". Amendment #3 already sets the non-playoff order by full-team season-long cumulative points, so #4 points back to it for picks 1 to 6 and adds the missing half:
    - Picks 7 to 12 go to the playoff teams by final playoff finish: champion 12, runner-up 11, third place 10, fourth place 9, fifth place 7, sixth place 8.
-   - The fifth-place game and the third-place game both count. In the fifth-place game the winner takes the earlier pick (7) and the loser takes pick 8. In the third-place game the loser takes the earlier pick (9) and the winner takes pick 10.
+   - The fifth-place game matters because the winner of that game takes the earlier pick. The card says nothing about the third-place game, whose loser still takes the earlier pick (9) under the rules the design implements.
 
    The effective date is the commissioner's call and is easy to change in `docs/index.html`. No other Guidelines text changes.
 
