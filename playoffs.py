@@ -51,7 +51,9 @@ def _guide(teams, bracket, traded_picks, scores, args, draft, games):
     played who to root for and what each result does to those picks.
 
     Pick numbers for each result come from the draft projection itself: the game is given that result and
-    build_draft projects the rest as usual. Earlier draft rounds count first when an owner's picks conflict.
+    build_draft projects the rest as usual. A game only moves the picks of the two teams playing in it: another
+    team's slot is set by its own games, and any shift in it here would come from other projected results.
+    Earlier draft rounds count first when an owner's picks conflict.
     """
     pick_of = {p["rid"]: p for p in draft["picks"]}
     holds = {t["rid"]: [] for t in teams}
@@ -76,7 +78,7 @@ def _guide(teams, bracket, traded_picks, scores, args, draft, games):
     for owner, held in holds.items():
         rows = []
         for m, (a, picks_a), (b, picks_b) in upcoming:
-            affected = [h for h in held if picks_a[h["from"]] != picks_b[h["from"]]]
+            affected = [h for h in held if h["from"] in (a, b) and picks_a[h["from"]] != picks_b[h["from"]]]
 
             def cost(picks):  # lower is better, and a 1st-round pick outweighs any later round
                 return [sum(picks[h["from"]] for h in affected if h["round"] == rnd) for rnd in range(1, args["rounds"] + 1)]

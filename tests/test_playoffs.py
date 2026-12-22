@@ -91,14 +91,27 @@ class RootForGuide(unittest.TestCase):
         self.assertEqual(games[3], {"m": 3, "root": 9, "outcomes": [
             {"winner": 9, "picks": [{"round": 1, "from": 5, "pick": 10}]},
             {"winner": 5, "picks": [{"round": 1, "from": 5, "pick": 11}]}]})
-        # Roster 10 beating roster 2 sends roster 2 to the third-place game, and roster 5 loses it: pick 9.
-        self.assertEqual(games[4], {"m": 4, "root": 10, "outcomes": [
-            {"winner": 2, "picks": [{"round": 1, "from": 5, "pick": 10}]},
-            {"winner": 10, "picks": [{"round": 1, "from": 5, "pick": 9}]}]})
+        # Game 4 is roster 2 against roster 10. Roster 5 is in neither team's way until the third-place game, so
+        # the result does not set its slot and the card leaves it out.
+        self.assertEqual(games[4], {"m": 4, "root": None, "outcomes": [
+            {"winner": 2, "picks": []}, {"winner": 10, "picks": []}]})
         # The fifth-place winner takes the earlier pick (7).
         self.assertEqual(games[5], {"m": 5, "root": 6, "outcomes": [
             {"winner": 4, "picks": [{"round": 1, "from": 6, "pick": 8}]},
             {"winner": 6, "picks": [{"round": 1, "from": 6, "pick": 7}]}]})
+
+    def test_a_game_only_moves_the_picks_of_the_two_teams_playing_in_it(self):
+        # Rosters 5 (BC237), 2 (HK141) and 10 (mkoncelik03): the real picks held by the commissioner's roster.
+        # Game 4 is roster 2 against roster 10. Roster 5's slot depends on game 3 and the games after it, so
+        # game 4 must not appear to move it, even though the loser of game 4 may be roster 5's next opponent.
+        games = {g["m"]: g for g in self.guide(pick(1, 5, 1), pick(2, 2, 1), pick(3, 10, 1))["games"]}
+        self.assertEqual(games[4], {"m": 4, "root": 10, "outcomes": [
+            {"winner": 2, "picks": [{"round": 2, "from": 2, "pick": 12}, {"round": 3, "from": 10, "pick": 9}]},
+            {"winner": 10, "picks": [{"round": 2, "from": 2, "pick": 10}, {"round": 3, "from": 10, "pick": 11}]}]})
+        for outcome in games[4]["outcomes"]:
+            self.assertNotIn(5, [p["from"] for p in outcome["picks"]])
+        # Roster 5 plays in game 3, so game 3 does move it.
+        self.assertEqual([p["from"] for o in games[3]["outcomes"] for p in o["picks"]], [5, 5])
 
     def test_an_owner_with_no_playoff_picks_has_nothing_to_root_for(self):
         guide = self.guide(owner=3)  # roster 3 missed the playoffs and holds none of their slots

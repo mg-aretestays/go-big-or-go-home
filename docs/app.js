@@ -575,7 +575,7 @@ function renderGuide(P) {
     box.replaceChildren(el("div", { class: "card" }, `${owner.handle} holds no picks that depend on the playoffs.`));
     return;
   }
-  $("#guide-note").textContent = "The playoff picks this owner holds and the games that can move them. An earlier pick is better, and 1st-round picks count first. Each result shows where the picks would land, with later games projected from regular-season Max PF.";
+  $("#guide-note").textContent = "The playoff picks this owner holds and the games that can move them. An earlier pick is better, and 1st-round picks count first. A game only moves the picks of the two teams playing in it. Each result shows where those picks would land, with later games projected from regular-season Max PF.";
   const th = (label, left) => el("th", { class: left ? "l" : null, scope: "col" }, label);
   const pickText = p => slotLabel(p.round, p.pick) + (p.from !== state.team ? ` (${bare(BY_RID[p.from].handle)})` : "");
   const holds = el("table", {}, el("thead", {}, el("tr", {}, th("Pick", true), th("Possible picks", true))),

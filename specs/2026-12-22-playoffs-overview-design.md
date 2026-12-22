@@ -31,7 +31,7 @@ A bye team has a week 15 score, but its first game is in round 2, so only its we
 
 **Root-for guide.** Follows the "Highlight" menu, like the Draft Picks tab does. For that owner:
 - A table of the playoff picks they hold: the pick label (round.pick, with the original team in brackets when traded), its status, and the picks it can still land on.
-- One card for each game that has both teams known and no winner yet. The card says who to root for and, for each result, where the owner's affected picks would land. A card says "No effect on these picks" when neither result moves them, and "Either result works out the same" when picks trade places with no net gain.
+- One card for each game that has both teams known and no winner yet. The card says who to root for and, for each result, where the owner's picks from the two teams playing in that game would land. A game does not move any other team's picks, because those slots are set by that team's own games. A card says "No effect on these picks" when neither result moves them, and "Either result works out the same" when picks trade places with no net gain.
 - An owner who holds no playoff picks sees one line saying so.
 
 The guide shows the conflict built into pick trading: a pick's owner wants the team to finish low, because the better the finish the later the pick, except in the fifth-place game, where the winner takes the earlier pick.
@@ -54,13 +54,13 @@ The guide shows the conflict built into pick trading: a pick's owner wants the t
 - A side's `rid` is `null` while the game it comes from is undecided, and `from` then names that game (`{"kind": "w" or "l", "m": n}`). `seed` is the team's standings place. `pts` is the team's score in the game's own week, or `null` until that week is fully scored.
 - `stake` is `{"winner": pick, "loser": pick}` for placement games and `null` otherwise. It uses the same pick rule as the draft (`draft_order.pick_number`).
 - `holds`: `{"round", "from", "pick", "status", "possible"}`, sorted by round then pick. `from` is the team whose slot it is. `pick`, `status` and `possible` are that team's values from the `draft` block.
-- `guide[owner].games`: `{"m", "root", "outcomes"}`. `outcomes` has one entry per side, `{"winner", "picks": [{"round", "from", "pick"}]}`, listing only the owner's picks that differ between the two results. `root` is the roster id to root for, or `null`.
+- `guide[owner].games`: `{"m", "root", "outcomes"}`. `outcomes` has one entry per side, `{"winner", "picks": [{"round", "from", "pick"}]}`, listing only the owner's picks from the two teams in the game whose slot differs between the two results. `root` is the roster id to root for, or `null`.
 - The block holds no timestamps, so a refresh that changes nothing commits nothing.
 
 ## Computation
 
 - The bracket, scores and traded picks are the ones the draft block uses (`draft_order.resolve_games` gives each game's teams and result, including results decided by scores).
-- **Pick numbers for a result.** The game is given that result and `build_draft` projects the rest as usual (games not yet played go to the higher regular-season Max PF). Pick numbers come from the resulting `draft["teams"]`, so a result's effect on later games is included.
+- **Pick numbers for a result.** The game is given that result and `build_draft` projects the rest as usual (games not yet played go to the higher regular-season Max PF). Pick numbers come from the resulting `draft["teams"]`, so a team's own path through the later games is included. Only the two teams playing in the game are compared. Another team's slot can shift in that projection (for example, the loser of game 4 may be the next opponent of the team that loses game 3), but that depends on other results that have not happened, so it is left out. Revised 2026-12-22 after the commissioner pointed out that game 4 appeared to move BC237's slot.
 - **Who to root for.** For each result, add up the pick numbers of the owner's affected picks, separately for each draft round. A lower total is better. Compare the round 1 totals first, then round 2, then round 3. The side whose result gives the lower total is the one to root for. Equal in every round gives `root: null`.
 - A game with a tied score and no recorded winner counts as undecided, and its card shows the tie note.
 
@@ -78,7 +78,7 @@ The guide shows the conflict built into pick trading: a pick's owner wants the t
 ## Testing
 
 - **Games.** With this season's real week 15 scores: round 1 is final with scores and seeds; games 3, 4 and 5 are Up next with the right teams and no scores (the bye teams' week 15 scores must not appear on their round 2 cards); games 6 and 7 are Later and say which game they wait on; stakes are 7/8, 12/11 and 10/9; the status is round 2, week 16. A finished bracket has a champion and nothing next. A regular season that is not finished gives `None`.
-- **Guide.** For an owner holding the 1st-round picks of rosters 5 and 6, worked out by hand from Max PF: game 3 root for roster 9, game 4 root for roster 10 (roster 5 then loses the third-place game and lands on pick 9), game 5 root for roster 6 (the fifth-place winner takes pick 7). An owner with no playoff picks has nothing to root for. Two picks that swap give no root. A 1st-round gain outweighs a 2nd-round loss. A finished bracket has no games.
+- **Guide.** For an owner holding the 1st-round picks of rosters 5 and 6, worked out by hand from Max PF: game 3 root for roster 9, game 5 root for roster 6 (the fifth-place winner takes pick 7), and nothing to root for in game 4, whose teams (2 and 10) are not theirs. For an owner holding roster 5's 1st, roster 2's 2nd and roster 10's 3rd, game 4 moves only the picks of rosters 2 and 10 (2.12 and 3.09 if roster 2 wins, 2.10 and 3.11 if roster 10 wins) and never roster 5's, so the root is roster 10. An owner with no playoff picks has nothing to root for. Two picks that swap give no root. A 1st-round gain outweighs a 2nd-round loss. A finished bracket has no games.
 - **Exporter.** One fetch of each endpoint serves both blocks. A bracket of the wrong shape gives `(None, None)`.
 - **Page**, checked in headless Chromium on desktop, a 390px and a 360px phone: tab order, bracket cards and scores, the guide for two different owners, the highlight following the team menu, the Draft Picks tab has no bracket, the tab hides when there is no `playoffs` block, no sideways scroll, no console errors.
 
