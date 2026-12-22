@@ -5,6 +5,8 @@ Date: 2026-12-15
 
 Revision, after launch: the section first shipped as the last section of the Overview tab. It now has its own "Draft Picks" tab, between "Weekly results" and "Players". The rules, data and tables are unchanged. The implementation plan still describes the original Overview placement.
 
+Revision, 2026-12-22: the fifth-place game now gives the earlier pick to the winner (winner pick 7, loser pick 8). Before, the loser took the earlier pick in all three placement games. The third-place game and the championship game are unchanged.
+
 ## Goal
 
 Add a "Draft Picks" tab to the dashboard, between "Weekly results" and "Players", with a "Rookie draft order" section. It shows where every pick in the 2027 rookie draft stands, whether the pick is locked or projected, who owns it, and what each owner holds. The same change also updates the Guidelines tab. It corrects "8 teams make it" to 6, and it adds Amendment #4, which writes the picks 7 to 12 rule into the league rules.
@@ -25,7 +27,7 @@ These are the league's rules as given by the commissioner. The section must impl
 
 **Picks 1 to 6: non-playoff teams.** The six teams not in the playoff bracket, ordered by regular-season Max PF (the existing `maxPf` field). Lowest Max PF takes pick 1, highest takes pick 6.
 
-**Picks 7 to 12: playoff teams, by final finish.** Pick = 13 minus final finish.
+**Picks 7 to 12: playoff teams, by final finish.** Pick = 13 minus final finish, except that the two finishes of the fifth-place game trade picks (see below).
 
 | Finish | Pick | Decided by |
 |---|---|---|
@@ -33,15 +35,15 @@ These are the league's rules as given by the commissioner. The section must impl
 | Runner-up | 11 | championship game |
 | Third | 10 | third-place game (`p: 3`) |
 | Fourth | 9 | third-place game |
-| Fifth | 8 | fifth-place game (`p: 5`) |
-| Sixth | 7 | fifth-place game |
+| Fifth | 7 | fifth-place game (`p: 5`) |
+| Sixth | 8 | fifth-place game |
 
-Within each placement game, the loser takes the earlier pick of the pair.
+Within the championship game and the third-place game, the loser takes the earlier pick of the pair. Within the fifth-place game, the winner takes the earlier pick: the winner gets pick 7 and the loser pick 8 (changed 2026-12-22).
 
 **Two statuses.** Every pick is either Locked or Projected.
 
 - **Locked.** The result that sets the pick is final. Picks 1 to 6 are locked once the regular season ends. A playoff pick is locked once the game that fixes it has a recorded winner: the championship game for picks 11 and 12, the third-place game for picks 9 and 10, the fifth-place game for picks 7 and 8.
-- **Projected.** The game that fixes the pick has not been played. The team shown is the current best estimate. Games already played use their real results. Each game not yet played goes to the team with the higher regular-season Max PF. The finishes that come out of that bracket give the projected picks. Inside a placement pair, the team with the lower Max PF therefore takes the earlier pick.
+- **Projected.** The game that fixes the pick has not been played. The team shown is the current best estimate. Games already played use their real results. Each game not yet played goes to the team with the higher regular-season Max PF. The finishes that come out of that bracket give the projected picks. In the championship and third-place pairs the team with the lower Max PF therefore takes the earlier pick. In the fifth-place pair the team with the higher Max PF takes the earlier pick.
 
 The projection follows the bracket and does not simply sort the playoff teams by Max PF. A plain sort can give a result the bracket rules out. As of 2026-12-15 it would give picks 7 and 8 to two teams that play each other in round 1, when only one of them can lose that game.
 
@@ -91,9 +93,9 @@ A heading, "Rookie draft order (2027 draft)", then three tables. All tables use 
 **Guidelines tab: two changes.**
 
 1. **Correction.** In the "9. Playoffs" card, change "8 teams make it" to "6 teams make it". This matches Sleeper's `playoff_teams` setting and the 12-team league.
-2. **New Amendment #4, "Rookie Draft Order for Playoff Teams".** Added after Amendment #3, in the same card format, with the note "Added 12/15/2026; effective for the 2027 rookie draft". Amendment #3 already sets the non-playoff order by full-team season-long cumulative points, so #4 points back to it for picks 1 to 6 and adds the missing half:
-   - Picks 7 to 12 go to the playoff teams by final playoff finish. The better the finish, the later the pick: champion 12, runner-up 11, third place 10, fourth place 9, fifth place 8, sixth place 7.
-   - The fifth-place game and the third-place game both count. The loser of each takes the earlier pick of the pair.
+2. **New Amendment #4, "Rookie Draft Order for Playoff Teams".** Added after Amendment #3, in the same card format, with the note "Added 12/15/2026; updated 12/22/2026; effective for the 2027 rookie draft". Amendment #3 already sets the non-playoff order by full-team season-long cumulative points, so #4 points back to it for picks 1 to 6 and adds the missing half:
+   - Picks 7 to 12 go to the playoff teams by final playoff finish: champion 12, runner-up 11, third place 10, fourth place 9, fifth place 7, sixth place 8.
+   - The fifth-place game matters because the winner of that game takes the earlier pick. The card says nothing about the third-place game, whose loser still takes the earlier pick (9) under the rules the design implements.
 
    The effective date is the commissioner's call and is easy to change in `docs/index.html`. No other Guidelines text changes.
 
@@ -133,7 +135,7 @@ A heading, "Rookie draft order (2027 draft)", then three tables. All tables use 
 - **Playoff teams** are the rosters in the winners bracket. Seed is the team's `place` in the existing standings, which matches Sleeper's seeding (record, then points for). For this season, the bracket's six teams are the top six by `place`.
 - **Non-playoff teams** are the other six rosters, sorted ascending by `maxPf`. A Max PF tie, which is not expected, is broken by lower `pf` taking the earlier pick.
 - **Resolving the bracket.** Walk the games in order. A game's two teams come from `t1` and `t2`, or from the winner or loser of an earlier game (`t1_from`, `t2_from`). A game with a recorded winner uses it. A game without one goes to the team with the higher `maxPf`; equal `maxPf` goes to the better seed. A game that ended without a named winner counts as not played.
-- **Finishes and picks.** The winner of a game with `p: n` finishes in place `n` and the loser in place `n + 1`. Pick = 13 minus finish.
+- **Finishes and picks.** The winner of a game with `p: n` finishes in place `n` and the loser in place `n + 1`. Pick = 13 minus finish, except that fifth place takes pick 7 and sixth place pick 8 (`WINNER_TAKES_EARLIER` in `draft_order.py` names the games where the winner takes the earlier pick).
 - **Status.** Picks 1 to 6 are locked. A playoff pick is locked when the game that fixes it (`p: 1` for picks 11 and 12, `p: 3` for 9 and 10, `p: 5` for 7 and 8) has a recorded winner. Every other playoff pick is projected.
 - **Possible picks per team.** The bracket has at most seven games. Enumerate every outcome of the games not yet played (at most 128 combinations) and take the union of the finishes each team reaches.
 - **Ownership.** Build a lookup from `traded_picks` for season `2027`, keyed by `(round, roster_id)`. The owner of a team's pick in a round is the lookup value, or the team itself when there is no entry.
@@ -156,12 +158,12 @@ Playoff-week scores are not needed. The projection uses regular-season Max PF an
 
 No playoff game has been played this season, so the logic cannot be checked against live results until Tuesday, Dec 22. Tests use fixtures.
 
-- **Finished bracket, real data.** Save last season's bracket as a fixture. Expected final picks, all Locked: 7 goes to roster 7, 8 to roster 8, 9 to roster 1, 10 to roster 2, 11 to roster 9, 12 to roster 5.
+- **Finished bracket, real data.** Save last season's bracket as a fixture. Expected final picks, all Locked: 7 goes to roster 8 (the fifth-place game winner), 8 to roster 7, 9 to roster 1, 10 to roster 2, 11 to roster 9, 12 to roster 5.
 - **Truncated stages.** The same bracket cut at each stage, with Max PF values chosen by the test.
   - Before week 15: all six playoff picks are Projected and follow the bracket.
-  - After round 1: picks 7 and 8 go to the two round 1 losers (rosters 7 and 8), ordered by Max PF, both Projected. Picks 9 to 12 are Projected.
-  - After week 16 with the third-place game and final unplayed: picks 7 and 8 are Locked. Picks 9 and 10 go to the round 2 losers (rosters 1 and 2), ordered by Max PF, Projected. Picks 11 and 12 go to the finalists (rosters 9 and 5), Projected.
-- **This season's bracket before week 15, Max PF as of 2026-12-15.** Expected projection: pick 7 to roster 10, 8 to roster 4, 9 to roster 6, 10 to roster 5, 11 to roster 9, 12 to roster 2. A plain sort by Max PF would give 8 to roster 6 and 9 to roster 4, so this case guards against it.
+  - After round 1: picks 7 and 8 go to the two round 1 losers (rosters 7 and 8). The one with the higher Max PF (roster 7) wins the fifth-place game and takes pick 7. Both Projected. Picks 9 to 12 are Projected.
+  - After week 16 with the third-place game and final unplayed: picks 7 and 8 are Locked (roster 8 won the fifth-place game and holds pick 7). Picks 9 and 10 go to the round 2 losers (rosters 1 and 2), ordered by Max PF, Projected. Picks 11 and 12 go to the finalists (rosters 9 and 5), Projected.
+- **This season's bracket before week 15, Max PF as of 2026-12-15.** Expected projection: pick 7 to roster 4, 8 to roster 10, 9 to roster 6, 10 to roster 5, 11 to roster 9, 12 to roster 2. A plain sort by Max PF would give picks 7 and 8 to rosters 10 and 6, who meet in round 1, and pick 9 to roster 4, so this case guards against it.
 - **Picks 1 to 6.** Six non-playoff teams sort by `maxPf` ascending, including a tie.
 - **Unnamed winner.** A finished game with no recorded winner is treated as not played, and its picks stay Projected.
 - **Ownership.** Traded and untraded picks, all three rounds.
@@ -184,5 +186,6 @@ No playoff game has been played this season, so the logic cannot be checked agai
 - The 2027 rookie draft is linear with three rounds, like 2026. If the league changes the format, round 2 and 3 slot order changes.
 - The tiebreaks above (Max PF tie in the non-playoff order, equal Max PF in a projected game) are unspecified by the league and chosen here to be deterministic.
 - Max PF stands in for playoff strength. It measures roster ceiling over the regular season, not head-to-head results, so the projection can disagree with the seeds. As of 2026-12-15 it projects the 2-seed to win the title over the 1-seed.
-- Because the placement-game loser takes the earlier pick, the fifth-place game rewards losing. The league chose this rule and the design implements it as given.
+- Season numbers are frozen at the end of the regular season (decided 2026-12-22). Record, points for and against, Max PF, all-play, luck and seeding come from weeks 1 to 14 only, and playoff games change nothing except the draft picks. `load_season` caps its weeks at `playoff_week_start - 1`, and `tests/test_season_lock.py` fails if a playoff week is ever read.
+- The third-place game still rewards losing, because its loser takes the earlier pick (9). The fifth-place game was changed on 2026-12-22 so its winner takes the earlier pick (7). The league chose these rules and the design implements them as given.
 - Amendment #3 says "full-team season-long cumulative points". This design reads that as the dashboard's Max PF (the best possible lineup score from the whole roster each week, summed over the season), since the amendment exists to stop tanking by benching players. Amendment #4 points back to #3 and does not restate the measure.
