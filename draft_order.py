@@ -61,6 +61,32 @@ def _finishes(games, results):
     return out
 
 
+def _decided_by_scores(bracket, scores):
+    """A copy of the bracket, in game order, with each game that has no recorded winner decided by its final scores.
+
+    scores is {round: {roster id: points}} for the rounds whose week is fully scored. Sleeper records a game's
+    winner a day after its scores are final, so this fills the gap until then. A game is decided only when both
+    teams are known and have a score in its round, and the scores differ. A recorded result is never changed.
+    """
+    games = sorted((dict(g) for g in bracket), key=lambda g: (g["r"], g["m"]))
+    results = {}
+    for game in games:
+        if _has_winner(game):
+            results[game["m"]] = (game["w"], game["l"])
+            continue
+        refs = [game[key + "_from"] for key in ("t1", "t2") if game.get(key + "_from")]
+        if any(m not in results for ref in refs for m in ref.values()):
+            continue  # a game this one depends on is still undecided
+        a, b = _sides(game, results)
+        points = scores.get(game["r"], {})
+        if a is None or b is None or points.get(a) is None or points.get(b) is None or points[a] == points[b]:
+            continue  # a tie waits for Sleeper's own result
+        winner, loser = (a, b) if points[a] > points[b] else (b, a)
+        game["w"], game["l"] = winner, loser
+        results[game["m"]] = (winner, loser)
+    return games
+
+
 def _by_max_pf(rows):
     """A choose() that sends the higher Max PF through. Equal Max PF goes to the better seed."""
     def key(rid):
@@ -127,18 +153,20 @@ def _check_shape(games, rows):
     return playoff
 
 
-def build_draft(teams, bracket, traded_picks, *, season, reg_weeks, scored_weeks, rounds):
+def build_draft(teams, bracket, traded_picks, *, season, reg_weeks, scored_weeks, rounds, scores=None):
     """Return the `draft` block for data.json, or None when the order cannot be shown yet.
 
     teams: dashboard team rows (rid, place, maxPf, pf). bracket: Sleeper's winners_bracket.
     traded_picks: Sleeper's traded_picks. Raises BracketShapeError for an unexpected bracket.
+    scores: {round: {roster id: points}} for playoff rounds that are fully scored. They decide any game Sleeper
+    has not recorded yet (see _decided_by_scores).
     """
     if scored_weeks < reg_weeks or not bracket:
         return None
     if any(g["r"] == 1 and (g.get("t1") is None or g.get("t2") is None) for g in bracket):
         return None
     rows = {t["rid"]: t for t in teams}
-    games = sorted(bracket, key=lambda g: (g["r"], g["m"]))
+    games = _decided_by_scores(bracket, scores or {})
     playoff = _check_shape(games, rows)
 
     out_of_playoffs = sorted((t for t in teams if t["rid"] not in playoff), key=lambda t: (t["maxPf"], t["pf"]))

@@ -40,6 +40,15 @@ def teams_2025(max_pf=None, pf=None):
             for rid in sorted(PLACE_2025)]
 
 
+def scores_from(bracket, rounds):
+    """Final scores that agree with a bracket's recorded results: {round: {roster id: points}}. Winner 120, loser 90."""
+    out = {}
+    for game in bracket:
+        if game["r"] <= rounds:
+            out.setdefault(game["r"], {}).update({game["w"]: 120.0, game["l"]: 90.0})
+    return out
+
+
 def build(teams, bracket, traded=(), **overrides):
     args = {"season": "2027", "reg_weeks": 14, "scored_weeks": 14, "rounds": 3}
     args.update(overrides)
@@ -116,6 +125,57 @@ class PlayoffPicks(unittest.TestCase):
         self.assertEqual({k: v[0] for k, v in playoff_picks(draft).items()},
                          {7: 4, 8: 10, 9: 6, 10: 5, 11: 9, 12: 2})
         self.assertEqual({v[1] for v in playoff_picks(draft).values()}, {"projected"})
+
+
+class ScoredResults(unittest.TestCase):
+    """Sleeper records a playoff game's winner a day after its scores are final. Until then the scores decide it."""
+
+    def setUp(self):
+        self.final = load("bracket_2025_final.json")
+        self.teams = teams_2025()
+        self.nothing_played = build(self.teams, cut_after(self.final, 0))
+
+    def test_round_1_scores_give_the_same_draft_as_recorded_round_1_results(self):
+        from_scores = build(self.teams, cut_after(self.final, 0), scores=scores_from(self.final, 1))
+        self.assertEqual(from_scores, build(self.teams, cut_after(self.final, 1)))
+        self.assertNotEqual(from_scores, self.nothing_played)
+
+    def test_round_2_scores_lock_picks_7_and_8_like_a_recorded_result(self):
+        from_scores = build(self.teams, cut_after(self.final, 0), scores=scores_from(self.final, 2))
+        self.assertEqual(from_scores, build(self.teams, cut_after(self.final, 2)))
+        picks = playoff_picks(from_scores)
+        self.assertEqual((picks[7], picks[8]), ((8, "locked"), (7, "locked")))
+
+    def test_scores_for_every_round_give_the_finished_draft(self):
+        from_scores = build(self.teams, cut_after(self.final, 0), scores=scores_from(self.final, 3))
+        self.assertEqual(from_scores, build(self.teams, self.final))
+
+    def test_a_recorded_result_beats_the_scores(self):
+        upside_down = {r: {rid: 210.0 - pts for rid, pts in games.items()} for r, games in scores_from(self.final, 1).items()}
+        recorded = build(self.teams, cut_after(self.final, 1))
+        self.assertEqual(build(self.teams, cut_after(self.final, 1), scores=upside_down), recorded)
+
+    def test_a_tied_game_waits_for_sleeper(self):
+        tied = {1: {rid: 100.0 for rid in scores_from(self.final, 1)[1]}}
+        self.assertEqual(build(self.teams, cut_after(self.final, 0), scores=tied), self.nothing_played)
+
+    def test_a_round_is_not_decided_while_the_round_before_it_is_missing(self):
+        later_rounds = {r: games for r, games in scores_from(self.final, 3).items() if r > 1}
+        self.assertEqual(build(self.teams, cut_after(self.final, 0), scores=later_rounds), self.nothing_played)
+
+    def test_week_15_scores_of_the_bye_teams_do_not_decide_round_2(self):
+        # Real week 15 scores, 2026-12-22. Rosters 9 and 2 had byes but still have a week 15 score, and roster 9
+        # (175.0) beat roster 5 (155.12) on it. Their round 2 games are played in week 16, so that must not count.
+        week_15 = {1: {5: 155.12, 4: 120.64, 10: 113.04, 6: 94.88, 9: 175.0, 2: 131.32}}
+        draft = build(load("teams_2026_12_15.json"), load("bracket_2026_week15.json"), scores=week_15)
+        self.assertEqual({k: v[0] for k, v in playoff_picks(draft).items()}, {7: 4, 8: 6, 9: 10, 10: 5, 11: 9, 12: 2})
+        self.assertEqual({v[1] for v in playoff_picks(draft).values()}, {"projected"})
+        rows = {t["rid"]: t for t in draft["teams"]}
+        self.assertEqual({rid: rows[rid]["label"] for rid in (5, 10, 4, 6, 9, 2)},
+                         {5: "Won round 1", 10: "Won round 1", 4: "Lost round 1", 6: "Lost round 1",
+                          9: "Round 1 bye", 2: "Round 1 bye"})
+        self.assertEqual((rows[4]["possible"], rows[6]["possible"]), ([7, 8], [7, 8]))
+        self.assertEqual((rows[5]["possible"], rows[10]["possible"]), ([9, 10, 11, 12], [9, 10, 11, 12]))
 
 
 class NonPlayoffPicks(unittest.TestCase):
